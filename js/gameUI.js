@@ -477,9 +477,11 @@ class GameUI {
             return;
         }
         const cards = this.cards.children;
+        // Keyboards that type other characters, like Hebrew or French ones, count by the place of the key
+        const key = /^[ a-z0-9]$/i.test(e.key) ? e.key.toLowerCase() : e.code.replace(/^(Key|Digit)/, "").toLowerCase();
         const button = this.cards.hidden
-            ? { " ": this.rollButton, h: this.holdButton }[e.key.toLowerCase()]
-            : { 1: cards[0], 2: cards[1] }[e.key];
+            ? { " ": this.rollButton, h: this.holdButton }[key]
+            : { 1: cards[0], 2: cards[1] }[key];
         // A focused button already reacts to Space by itself
         if (!button || (e.key === " " && e.target.closest("button"))) return;
         e.preventDefault();

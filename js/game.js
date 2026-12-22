@@ -130,7 +130,10 @@ class Session {
     // Every change is saved before it is shown, so a reload cannot undo a bad roll
     act = (action, ...rest) => {
         const event = Rules[action](this.match, ...rest);
-        Store.saveMatch(this.match);
+        const isOver = this.match.phase === "over";
+        // The result counts at once, also when the page closes during the last animation
+        if (isOver) this.news = Store.addMatch(this.match);
+        Store.saveMatch(isOver ? null : this.match);
         return event;
     };
 
@@ -140,13 +143,11 @@ class Session {
             if (match.phase === "pick") await this.playPick();
             else await this.playTurn();
         }
-        Store.saveMatch(null);
-        const news = Store.addMatch(match);
         const lost = match.parks[match.winner].ai && match.parks.some((park) => !park.ai);
         Sound.play(lost ? "aww" : "win");
         this.celebrate(ui.playersUI[match.winner]);
         await this.clock.wait(TIME.stop);
-        showMatchEnd(match, news);
+        showMatchEnd(match, this.news);
     };
 
     playTurn = async () => {
@@ -377,7 +378,7 @@ class Session {
         );
         ui.sync();
         ui.playersUI.forEach((player, i) => player.setTrain(from[i]));
-        ui.playersUI.forEach((player) => player.setActive(false));
+        ui.playersUI.forEach((player, i) => player.setActive(i === this.match.turn));
         ui.say(`Round ${this.match.round}`);
         await clock.tween(TIME.banner, (share) =>
             ui.playersUI.forEach((player, i) => player.setTrain(from[i] * (1 - share)))
@@ -517,6 +518,10 @@ function init() {
         saveSettings();
     });
     showSpeed();
+
+    // After a mouse click these give the focus back, so that Space rolls again
+    for (const button of [speedButton, soundButton, $("#menu-button")])
+        button.addEventListener("click", (e) => e.detail && button.blur(), true);
 
     // Restart and quit need a second click
     const labels = confirmButtons.map((button) => button.textContent);

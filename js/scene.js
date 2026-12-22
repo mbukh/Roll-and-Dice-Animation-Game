@@ -869,6 +869,7 @@
 
         // High on the track only a helicopter gets there
         rescueKind() {
+            if (!this.track) return "helicopter"; // the window is too low to draw anything
             const front = this.track.distanceAt(this.score, this.target);
             const p = this.track.at(this.carDistance(front, this.park.cars - 1));
             return p.y - this.track.carHeight > this.floor - this.vehicle("truck").h ? "truck" : "helicopter";
