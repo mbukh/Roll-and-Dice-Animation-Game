@@ -25,6 +25,9 @@
     const CROWD = 120; // most figures in one park
     const CROWD_COLORS = [7, 18, 26, 23, 15, 5, 36, 9];
     const SKINS = [3, 4, 5, 6];
+    // The camera follows the train a little: how far each layer moves, 1 is the most. The track never moves.
+    const DEPTH = { sky: 1, air: 0.8, far: 0.55, near: 0.25, crowd: -0.35 };
+    const PAD = 24; // drawn outside the park on both sides, so that no gap shows up
     const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
     const rootStyle = getComputedStyle(document.documentElement);
@@ -172,7 +175,8 @@
             this.park = { loops: 0, cars: 2, spots: 3 };
             this.score = 0; // where the train is, may be a fraction while it drives
             this.saved = 0; // where the flag is
-            this.limit = 0; // the speed limit shown over the train, 0 hides it
+            this.reach = null; // { from, sums, limit, rolled }: where the next roll can take the train
+            this.path = null; // { tip, sign, show, pop }: what is drawn of it right now, in spots
             this.speeding = false; // arms go up on the way down
             this.crowd = 0; // visitors
             this.frame = 0; // counts the slow stop-motion steps
@@ -189,7 +193,7 @@
             this.observer.observe(canvas);
             // The browser may drop all drawings, for example after a reset of the graphics card
             canvas.addEventListener("contextrestored", () => {
-                this.front = this.back = this.crowdCanvas = undefined;
+                this.front = this.sky = this.far = this.near = this.crowdCanvas = undefined;
                 this.frontKey = this.backKey = this.crowdKey = this.size = "";
                 this.rebuild();
             });
@@ -282,9 +286,9 @@
             }
             if (this.backKey !== backKey) {
                 this.backKey = backKey;
-                const ctx = this.wipe("back");
-                this.drawSky(ctx);
-                this.drawDecor(ctx);
+                this.drawSky(this.wipe("sky", PAD));
+                this.drawFar(this.wipe("far", PAD, height * 0.4, height * 0.9));
+                this.drawDecor(this.wipe("near", PAD, height * 0.6, height * 0.9), this.near);
             }
             this.draw();
         }
@@ -312,25 +316,36 @@
 
         // ---------- the still part ----------
 
-        // An empty layer in the size of the park
-        wipe(name) {
-            const { width, height, dpr } = this;
+        // An empty layer as wide as the park. `pad` makes it wider, `top` and `bottom` cut it to a strip.
+        wipe(name, pad = 0, top = 0, bottom = this.height) {
+            const { width, dpr } = this;
             const canvas = (this[name] ??= document.createElement("canvas"));
-            canvas.width = Math.ceil(width * dpr); // clears it, too
-            canvas.height = Math.ceil(height * dpr);
+            canvas.width = Math.ceil((width + 2 * pad) * dpr); // clears it, too
+            canvas.top = Math.floor(top * dpr);
+            canvas.height = Math.ceil(bottom * dpr) - canvas.top;
             const ctx = canvas.getContext("2d");
-            ctx.scale(dpr, dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, pad * dpr, -canvas.top);
             return ctx;
+        }
+
+        // How far a layer is moved right now, in whole pixels of the screen, so that its edges stay sharp
+        shift(depth) {
+            if (calm.matches) return 0;
+            const { width, dpr, target, park, crash } = this;
+            const last = target + park.spots;
+            const spot = crash ? mix(crash.from, last, Math.min(1, crash.share / IMPACT) ** 1.6) : this.score;
+            const way = clamp(width * 0.045, 12, 40);
+            return Math.round((clamp(spot / last, 0, 1) - 0.5) * way * depth * dpr);
         }
 
         // Fills everything below a gentle wave, with a paper shadow on its edge
         layer(ctx, y, size, phase, fill) {
             const { width, height } = this;
             ctx.beginPath();
-            ctx.moveTo(0, height);
-            for (let x = 0; x <= width + 8; x += 8)
+            ctx.moveTo(-PAD, height);
+            for (let x = -PAD; x <= width + PAD + 8; x += 8)
                 ctx.lineTo(x, y + Math.sin(x / (width / 5) + phase) * size);
-            ctx.lineTo(width + 8, height);
+            ctx.lineTo(width + PAD + 8, height);
             ctx.closePath();
             ctx.save();
             ctx.shadowColor = "rgba(0, 0, 0, 0.35)";
@@ -341,39 +356,71 @@
             ctx.restore();
         }
 
+        // Evening and night lie over everything that is far away
+        veil(ctx) {
+            if (!this.dark && !this.stage) return;
+            ctx.save();
+            ctx.globalCompositeOperation = "source-atop";
+            ctx.globalAlpha = this.dark ? 0.68 : 0.3;
+            ctx.fillStyle = color(this.dark ? 12 : 5);
+            ctx.fillRect(-PAD, 0, this.width + 2 * PAD, this.height);
+            ctx.restore();
+        }
+
+        // The hills of the sky, the last one is a layer of its own
+        ridge(ctx, i) {
+            const { height, seed } = this;
+            const { shades } = this.family;
+            this.layer(ctx, (height * 0.8 * i) / shades.length, height * 0.025, (seed % 7) + (i - 1) * 2, color(shades[i]));
+        }
+
         drawSky(ctx) {
             const { shades } = this.family;
-            const { width, height, seed } = this;
-            const veil = (fill, alpha) => {
-                ctx.globalAlpha = alpha;
-                ctx.fillStyle = color(fill);
-                ctx.fillRect(0, 0, width, height);
-                ctx.globalAlpha = 1;
-            };
+            const { width, height } = this;
             ctx.fillStyle = color(shades[0]);
-            ctx.fillRect(0, 0, width, height);
+            ctx.fillRect(-PAD, 0, width + 2 * PAD, height);
             if (!this.dark) {
                 const sunset = this.stage === 1;
                 const r = height * (sunset ? 0.13 : 0.08);
                 disc(ctx, 23, width * 0.8, height * (sunset ? 0.42 : 0.17), r);
                 disc(ctx, 24, width * 0.8, height * (sunset ? 0.42 : 0.17), r * 0.75);
             }
-            shades.slice(1).forEach((shade, i) => {
-                const y = (height * 0.8 * (i + 1)) / shades.length;
-                this.layer(ctx, y, height * 0.025, (seed % 7) + i * 2, color(shade));
-            });
+            for (let i = 1; i < shades.length - 1; i++) this.ridge(ctx, i);
+            this.veil(ctx);
             if (this.dark) {
-                veil(12, 0.68);
                 disc(ctx, 2, width * 0.82, height * 0.18, height * 0.075);
                 disc(ctx, 3, width * 0.835, height * 0.165, height * 0.02);
-            } else if (this.stage === 1) veil(5, 0.3);
+            }
+        }
+
+        // The last ridge with tents and trees cut from the same paper
+        drawFar(target) {
+            const { width, height, seed, look, dpr, far, family } = this;
+            const last = family.shades.length - 1;
+            const [canvas, ctx] = surface(far.width, far.height);
+            ctx.setTransform(target.getTransform());
+            const count = clamp(Math.round(width / 90), 3, 12);
+            const crest = (x) =>
+                (height * 0.8 * last) / (last + 1) + Math.sin(x / (width / 5) + (seed % 7) + (last - 1) * 2) * height * 0.025;
+            for (let i = 0; i < count; i++) {
+                const n = seed + i + 200;
+                const x = (width * (i + 0.15 + 0.7 * noise(n))) / count;
+                const draw = look.decor[Math.floor(noise(n + 40) * look.decor.length)];
+                draw(ctx, x, crest(x) + height * 0.012, height * (0.07 + 0.045 * noise(n + 80)), family.car[0]);
+            }
+            ctx.globalCompositeOperation = "source-atop";
+            ctx.fillStyle = color(family.shades[last]);
+            ctx.fillRect(-PAD, 0, width + 2 * PAD, height);
+            target.drawImage(canvas, -PAD, far.top / dpr, far.width / dpr, far.height / dpr);
+            this.ridge(target, last);
+            this.veil(target);
         }
 
         // Cut out with a white edge like the cars, so that it stands out on every sky
-        drawDecor(target) {
+        drawDecor(target, { width: w, height: h, top }) {
             const { width, height, seed, track, look, dpr } = this;
-            const [canvas, ctx] = surface(width * dpr, height * dpr);
-            ctx.scale(dpr, dpr);
+            const [canvas, ctx] = surface(w, h);
+            ctx.setTransform(target.getTransform());
             const y = track.ground + height * 0.06;
             const count = clamp(Math.round(width / 130), 2, 9);
             for (let i = 0; i < count; i++) {
@@ -381,16 +428,17 @@
                 const x = (width * (i + 0.2 + 0.6 * noise(seed + i))) / count;
                 draw(ctx, x, y, height * (0.1 + 0.05 * noise(seed + i + 50)), this.family.car[0]);
             }
-            const [paper, p] = surface(width * dpr, height * dpr);
+            const [paper, p] = surface(w, h);
             p.drawImage(canvas, 0, 0);
             p.globalCompositeOperation = "source-in";
             p.fillStyle = color(PAPER);
-            p.fillRect(0, 0, paper.width, paper.height);
+            p.fillRect(0, 0, w, h);
+            const place = [-PAD, top / dpr, w / dpr, h / dpr];
             for (let i = 0; i < 8; i++) {
                 const a = (i * Math.PI) / 4;
-                target.drawImage(paper, Math.cos(a), Math.sin(a), width, height);
+                target.drawImage(paper, place[0] + Math.cos(a), place[1] + Math.sin(a), place[2], place[3]);
             }
-            target.drawImage(canvas, 0, 0, width, height);
+            target.drawImage(canvas, ...place);
         }
 
         drawHill(ctx) {
@@ -406,7 +454,7 @@
         }
 
         drawTrack(ctx) {
-            const { track, height, target } = this;
+            const { track, height } = this;
             const { points } = track;
             const line = (this.line = Math.max(2, Math.min(4, height / 110)));
             const foot = track.ground + height * 0.06;
@@ -435,18 +483,6 @@
             ctx.strokeStyle = color(INK);
             ctx.lineWidth = line;
             ctx.stroke();
-
-            // The last three spots before the station are risky
-            const from = track.distanceAt(target - 3.5, target);
-            const to = track.distanceAt(target - 0.5, target);
-            this.tracePath(ctx, this.stretch(from, to));
-            ctx.strokeStyle = color(7);
-            ctx.lineWidth = line + 2;
-            ctx.stroke();
-            ctx.setLineDash([line, line]);
-            ctx.strokeStyle = color(23);
-            ctx.stroke();
-            ctx.setLineDash([]);
         }
 
         stretch(from, to) {
@@ -476,9 +512,11 @@
             const accent = color(this.family.car[0]);
             this.paper(ctx, () => ctx.rect(x, y + line / 2, w, Math.max(4, carHeight * 0.35)), color(INK));
             // One mark per spot, so a longer station can be counted
-            ctx.fillStyle = color(23);
-            for (let d = 0; d < Math.round(w / track.spot); d++)
-                ctx.fillRect(x + d * track.spot + 1, y + line / 2, track.spot - 2, 3);
+            const deep = Math.max(5, carHeight * 0.3);
+            for (let d = 0; d < Math.round(w / track.spot); d++) {
+                ctx.fillStyle = color(d ? 24 : 1);
+                ctx.fillRect(x + d * track.spot + 1, y + line / 2 + 1, track.spot - 2, deep);
+            }
             this.paper(ctx, () => {
                 ctx.rect(x + 1, y - tall, 2, tall);
                 ctx.rect(x + w - 3, y - tall, 2, tall);
@@ -509,33 +547,43 @@
                     Math.sin(this.shake * 40) * 5 * dpr * this.shake,
                     Math.cos(this.shake * 53) * 4 * dpr * this.shake
                 );
-            ctx.drawImage(this.back, 0, 0);
-            ctx.scale(dpr, dpr);
-            this.drawAir();
-            ctx.save();
-            ctx.scale(1 / dpr, 1 / dpr);
+            const layer = (canvas, depth) => ctx.drawImage(canvas, this.shift(depth) - PAD * dpr, canvas.top);
+            const inside = (depth, draw) => {
+                ctx.save();
+                ctx.translate(this.shift(depth), 0);
+                ctx.scale(dpr, dpr);
+                draw();
+                ctx.restore();
+            };
+            layer(this.sky, DEPTH.sky);
+            inside(DEPTH.air, () => this.drawAir());
+            layer(this.far, DEPTH.far);
+            if (this.stage > 0) inside(DEPTH.far, () => this.drawWheel());
+            layer(this.near, DEPTH.near);
             ctx.drawImage(this.front, 0, 0);
-            ctx.restore();
+            ctx.scale(dpr, dpr);
             if (this.dark) this.drawBulbs();
             const front = track.distanceAt(this.score, target);
             if (!this.crash) {
                 this.drawUnsaved(front);
                 this.drawFlag();
             }
+            const isWhole = !this.crash || this.crash.share < IMPACT;
+            if (this.path && isWhole) this.drawReach(front);
             this.drawPennant();
-            if (!this.crash || this.crash.share < IMPACT) this.drawBarrier();
+            if (isWhole) this.drawBarrier();
             if (this.crash) this.drawCrash();
             else this.drawTrain(front);
             this.drawCrowd();
             if (this.derail) this.drawSmoke(front);
             if (this.rescue) this.drawRescue(front);
-            if (this.limit && !this.crash) this.drawLimit(front);
+            if (this.path && isWhole) this.drawLimit();
             if (this.look.snow) this.drawSnow();
             if (this.sparks) this.drawSparks(front);
             if (this.party) this.drawConfetti();
         }
 
-        // Clouds, stars, the big wheel and fireworks, behind the hill
+        // Clouds, stars, visits and fireworks, behind all hills
         drawAir() {
             const { ctx, width, height, frame, seed } = this;
             if (this.dark) {
@@ -561,9 +609,8 @@
                 }
                 ctx.globalAlpha = 1;
             }
-            if (this.stage > 0) this.drawWheel();
             if (!calm.matches) this.drawVisit();
-            const step = frame % 48;
+            const step = frame % 144;
             if (this.stage === 2 && step < 10 && !calm.matches)
                 this.burst(width * (0.15 + 0.6 * noise(frame - step)), height * 0.25, step / 10, 16, height * 0.16, [23, 5, 37, 20], 0);
         }
@@ -571,11 +618,11 @@
         // Now and then something flies by: a balloon by day, a saucer by night
         drawVisit() {
             const { ctx, width, height, frame, seed } = this;
-            const share = ((frame + seed) % 480) / 140;
+            const share = ((frame + seed) % 960) / 360;
             if (share > 1) return;
             const r = clamp(height * 0.05, 8, 26);
             const x = mix(-r * 2, width + r * 2, share);
-            const y = height * 0.2 + Math.sin(share * 9) * r * 0.6;
+            const y = height * 0.2 + Math.sin(share * 14) * r * 0.6;
             if (this.dark) {
                 this.paper(ctx, () => ctx.arc(x, y - r * 0.2, r * 0.6, Math.PI, 0), color(21));
                 this.paper(ctx, () => ctx.ellipse(x, y, r * 1.3, r * 0.4, 0, 0, 2 * Math.PI), color(40));
@@ -843,13 +890,83 @@
             if (!flying && frame % 4 < 2) disc(ctx, 20, x + mirror * sprite.w * 0.23, y - sprite.h * 0.08, 5);
         }
 
-        // The road sign that says how much this roll may be
-        drawLimit(front) {
-            const { ctx, track, limit, width } = this;
-            const p = track.at(front - track.carWidth / 2);
+        // Where the next roll can take the train: green drives on, gold is the station, red is too fast or too far.
+        // The path rolls out of the train, the sign rides along. Nothing jumps from one place to the next.
+        setReach(reach) {
+            const key = reach && `${reach.from} ${reach.limit} ${reach.rolled}`;
+            if (key === this.reachKey) return;
+            this.reachKey = key;
+            const old = this.path ?? { tip: reach?.from, sign: reach?.from, show: 0 };
+            const isNewLimit = !!reach && !!this.path && this.reach.limit !== reach.limit;
+            if (reach) this.reach = reach;
+            else if (!this.reach) return;
+            const { from, limit, rolled } = this.reach;
+            const last = this.target + this.park.spots;
+            const goal = reach
+                ? { tip: from + (rolled ?? 12), sign: Math.min(from + limit, last + 1), show: from + limit < last ? 1 : 0 }
+                : { tip: Math.min(old.tip, this.score), sign: old.sign, show: 0 };
+            const move = (share) => {
+                if (this.reachKey !== key) return; // a newer one took over
+                const soft = share * share * (3 - 2 * share);
+                this.path = {
+                    tip: mix(old.tip, goal.tip, soft),
+                    sign: mix(old.sign, goal.sign, soft),
+                    show: mix(old.show, goal.show, Math.min(1, share * 2.5)),
+                    pop: isNewLimit ? Math.sin(Math.PI * share) * 0.3 : 0,
+                };
+                if (share === 1 && !reach) this.reach = this.path = null;
+                this.draw();
+            };
+            if (calm.matches || !this.tween) return move(1);
+            this.tween(!reach ? 300 : rolled ? 400 : 900, move);
+        }
+        clearReach() {
+            this.reach = this.path = null;
+            this.reachKey = undefined; // differs from every key, so a running move stops
+        }
+
+        drawReach(front) {
+            const { ctx, track, target, line, reach, path } = this;
+            const { from, sums } = reach;
+            const FILLS = { safe: 36, stop: 24, crash: 8, wipeout: 8 };
+            const place = (spot) => Math.min(track.end, track.distanceAt(spot, target));
+            const tip = place(path.tip);
+            const runs = [];
+            for (let sum = 1; sum <= 12; sum++) {
+                const type = sums[Math.max(2, sum)];
+                // The train drives over the path, so it starts at the front car
+                const [a, b] = [Math.max(front, place(from + sum - 1)), Math.min(tip, place(from + sum))];
+                if (b <= a) continue;
+                if (runs.at(-1)?.type === type) runs.at(-1).b = b;
+                else runs.push({ type, a, b });
+            }
+            if (!runs.length) return;
+            const stroke = (a, b, fill, width) => {
+                this.tracePath(ctx, this.stretch(a, b));
+                ctx.strokeStyle = color(fill);
+                ctx.lineWidth = width;
+                ctx.stroke();
+            };
+            ctx.lineCap = "round";
+            stroke(runs[0].a, runs.at(-1).b, PAPER, line + 7);
+            ctx.lineCap = "butt";
+            for (const { type, a, b } of runs) stroke(a, b, FILLS[type], line + 3);
+        }
+
+        // The road sign stands where the limit ends
+        drawLimit() {
+            const { ctx, track, reach, path, target, width } = this;
+            if (path.show < 0.02) return;
+            const p = track.at(Math.min(track.end, track.distanceAt(path.sign, target)));
             const r = clamp(track.carHeight * 0.42, 10, 17);
             const x = clamp(p.x, r + 3, width - r - 3);
-            const y = Math.max(r + 3, p.y - track.carHeight * 1.35 - r);
+            const y = Math.max(r + 3, p.y - track.carHeight * 0.9 - r);
+            // It grows out of its foot
+            ctx.save();
+            ctx.translate(x, p.y);
+            ctx.scale(path.show * (1 + path.pop), path.show * (1 + path.pop));
+            ctx.translate(-x, -p.y);
+            this.paper(ctx, () => ctx.rect(x - 1, y, 2, p.y - y), color(INK));
             disc(ctx, PAPER, x, y, r + 2);
             disc(ctx, 8, x, y, r);
             disc(ctx, PAPER, x, y, r * 0.72);
@@ -857,7 +974,8 @@
             ctx.font = `700 ${r * 0.95}px system-ui, sans-serif`;
             ctx.textAlign = "center";
             ctx.textBaseline = "middle";
-            ctx.fillText(limit, x, y + r * 0.06);
+            ctx.fillText(reach.limit, x, y + r * 0.06);
+            ctx.restore();
         }
 
         // ---------- crash ----------
@@ -959,11 +1077,11 @@
                 this.crowdTop = top - h * 0.8;
                 // One canvas for all steps. Setting its size also clears it.
                 const canvas = (this.crowdCanvas ??= document.createElement("canvas"));
-                canvas.width = Math.ceil(width * dpr);
+                canvas.width = Math.ceil((width + 2 * PAD) * dpr);
                 canvas.height = Math.max(1, Math.ceil((height - this.crowdTop) * dpr));
                 const c = canvas.getContext("2d");
                 c.scale(dpr, dpr);
-                c.translate(0, -this.crowdTop);
+                c.translate(PAD, -this.crowdTop);
                 const r = clamp(height * 0.03, 3, 11);
                 for (const { x, y, n, here } of this.people) {
                     if (!here) continue;
@@ -982,7 +1100,8 @@
                     body(0, CROWD_COLORS[n % CROWD_COLORS.length], SKINS[n % SKINS.length]);
                 }
             }
-            ctx.drawImage(this.crowdCanvas, 0, this.crowdTop, width, height - this.crowdTop);
+            const x = this.shift(DEPTH.crowd) / dpr - PAD;
+            ctx.drawImage(this.crowdCanvas, x, this.crowdTop, width + 2 * PAD, height - this.crowdTop);
         }
 
         drawSnow() {

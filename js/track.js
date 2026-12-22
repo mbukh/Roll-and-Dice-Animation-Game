@@ -4,7 +4,7 @@
 // Distance 0 is where the front car waits at score 0. Smaller distances are the lead-in.
 (() => {
     const LEAD_IN = 0.16; // shares of the park's width
-    const SPOT = 0.022; // one station spot
+    const SPOT = 0.03; // one station spot
     const BROKEN = 0.05; // track left after the station
     const STEPS = 60; // samples per part
     const CAR_RATIO = 64 / 50; // width / height of the cars in js/art.js
@@ -119,7 +119,7 @@
             list.push({ ...p, distance, time });
         }
         const near = (x) => list.findLast((p) => p.x <= x + 0.01).distance;
-        const length = near(stationX);
+        const length = near(stationX) + spot; // the first spot is already inside the station
         const end = list[list.length - 1].distance;
         // The train never takes more than a third of the track
         const carWidth = Math.min(

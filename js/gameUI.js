@@ -177,8 +177,9 @@ class SetupUI {
         const row = $("#park-row").content.cloneNode(true).firstElementChild;
         const select = $(".who", row);
         select.append(new Option("Human", "human"));
-        for (const [style, { label, stars }] of Object.entries(Rules.STYLES))
-            select.append(new Option(`AI ${label} ${"★".repeat(stars)}`, style));
+        const styles = Object.entries(Rules.STYLES).sort(([, a], [, b]) => a.stars - b.stars);
+        for (const [style, { label, stars }] of styles)
+            select.append(new Option(`AI ${LEVELS[stars]}: ${label} ${"★".repeat(stars)}`, style));
         select.value = who;
         select.addEventListener("change", () => this.setWho(row));
         const free = this.freeColors();
@@ -338,10 +339,8 @@ class PlayerUI {
         this.scene.saved = score;
         this.scene.draw();
     };
-    setLimit = (limit) => {
-        this.scene.limit = limit;
-        this.scene.draw();
-    };
+    // Shows on the track where the next roll can go, or with `rolled` where this one goes
+    setReach = (reach) => this.scene.setReach(reach);
 
     // Everything as the match says
     sync = (park, unsaved = 0) => {
@@ -353,7 +352,7 @@ class PlayerUI {
         scene.crash = null;
         scene.rescue = null;
         scene.derail = 0;
-        scene.limit = 0;
+        scene.clearReach();
         scene.saved = park.score < this.target ? park.score : 0;
         // After a crash the score lies behind the end of the track
         scene.score = Math.min(park.score + unsaved, this.target + Rules.stationSpots(park));
@@ -384,6 +383,8 @@ class PlayerUI {
 // ==============
 //  Match screen
 // ==============
+
+const LEVELS = { 1: "easy", 2: "medium", 3: "hard" };
 
 const OUTCOMES = {
     safe: { legend: "Safe", text: (many) => (many ? "drive on" : "drives on") },
@@ -622,7 +623,11 @@ class GameUI {
         const isNew = !seenTips.hold && match.parks.some((p) => !p.ai);
         this.panel.classList.toggle("fresh", isNew && isRoll && !odds.stop);
         this.playersUI.forEach((player, i) =>
-            player.setLimit(i === match.turn ? this.showLimit() : 0)
+            player.setReach(
+                i === match.turn
+                    ? { from: park.score + match.unsaved, sums: odds.sums, limit: this.showLimit() }
+                    : null
+            )
         );
         const share = { ...odds, safe: 1 - odds.stop - odds.crash - odds.wipeout };
         for (const [sum, type] of Object.entries(odds.sums)) this.bars[sum].dataset.type = type;

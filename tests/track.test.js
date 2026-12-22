@@ -65,12 +65,12 @@ test("half of the score is half of the track, and each station spot moves on", (
     const track = Track.build({ seed: 5, loops: 3, cars: 4, spots: 4, width: 800, height: 400 });
     assert.equal(track.distanceAt(0, 50), 0);
     assert.ok(Math.abs(track.distanceAt(25, 50) - track.length / 2) < 1e-6);
-    assert.ok(Math.abs(track.at(track.length).x - track.stationX) < 1);
-    const stops = [50, 51, 52, 53, 54].map((s) => track.at(track.distanceAt(s, 50)).x);
-    for (const [i, x] of stops.entries()) {
-        assert.ok(x < track.stationX + track.stationWidth);
-        if (i) assert.ok(x > stops[i - 1]);
+    // Every winning score has its own tile of the station, and the train stops at the end of it
+    for (let i = 0; i < 5; i++) {
+        const { x } = track.at(track.distanceAt(50 + i, 50));
+        assert.ok(Math.abs(x - (track.stationX + (i + 1) * track.spot)) < 1);
     }
+    assert.ok(Math.abs(track.stationWidth - 5 * track.spot) < 1e-6);
 });
 
 test("the track is smooth: no sharp corners", () => {

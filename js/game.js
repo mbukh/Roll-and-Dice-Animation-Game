@@ -8,7 +8,7 @@ const TIME = {
     drive: [500, 1000],
     hold: 500,
     derail: 1100,
-    rescue: { come: 700, tow: 900, leave: 400 },
+    rescue: { come: 1100, tow: 1400, leave: 700 },
     crash: 3200,
     build: 900,
     visitors: 1000,
@@ -96,6 +96,10 @@ class Session {
         this.match = match;
         this.clock = new Clock();
         this.ui = new GameUI(match);
+        for (const { scene } of this.ui.playersUI) {
+            scene.tween = this.clock.tween;
+            scene.clearReach(); // the first path rolls out, too
+        }
         this.stages = this.ui.playersUI.map(({ scene }) => scene.stageNow());
         this.ambient = setInterval(this.moveScenery, TIME.step);
         Store.saveMatch(match);
@@ -167,13 +171,13 @@ class Session {
             ui.showTurn(true);
             action = await ui.ask();
         }
-        player.setLimit(0);
         if (action === "hold") await this.plantFlag(this.act("hold"), player, park);
         else await this.showRoll(this.act("roll"), player, park);
     };
 
     plantFlag = async ({ to }, player, park) => {
         this.ui.say(`@${park.name} holds at ${to}`);
+        player.setReach(null);
         Sound.play("hold");
         player.setUnsaved(0);
         player.setScore(to);
@@ -197,16 +201,18 @@ class Session {
         ui.tumble(false);
         ui.renderDice(event.dice);
         ui.showSum(event.sum, event.type === "wipeout");
+        const { reach } = player.scene;
+        player.setReach({ ...reach, rolled: event.sum });
 
         if (event.type === "safe") {
             player.setUnsaved(event.unsaved);
             await this.drive(player, event.start, event.to);
             if (event.forced) await this.plantFlag(event, player, park);
         } else if (event.type === "wipeout") {
-            // It jumps off the rails halfway, always before the station
+            // It jumps off the rails at the sign, always before the station
             const stuck = Math.max(
                 event.start,
-                Math.min(event.start + event.sum / 2, match.target - 1)
+                Math.min(event.start + event.limit, match.target - 1)
             );
             ui.say(`@${park.name} rolled ${event.sum}, the limit was ${event.limit}. The train is too fast!`);
             await this.drive(player, event.start, stuck);
@@ -224,6 +230,7 @@ class Session {
                 scene.draw();
             });
         Sound.play("derail");
+        player.setReach(null);
         player.loseUnsaved();
         player.shout("TOO FAST", "bad", `Rolled ${event.sum}, limit ${event.limit}`);
         await animate(TIME.derail, (share) => {
@@ -277,6 +284,7 @@ class Session {
             });
         } else {
             await this.drive(player, event.start, event.to);
+            player.setReach(null);
             const text = event.perfect ? "PERFECT STOP" : "FULL STOP";
             ui.say(`@${park.name} stops in the station and wins the round`);
             player.setSaved(0);
@@ -362,8 +370,12 @@ class Session {
     // All trains go back and the new underdog gets the longer station
     newRound = async () => {
         const { ui, clock } = this;
-        const from = ui.playersUI.map((player) => player.scene.score);
+        // A crashed train comes back from the end of the track
+        const from = ui.playersUI.map(({ scene }) =>
+            scene.crash ? scene.target + scene.park.spots : scene.score
+        );
         ui.sync();
+        ui.playersUI.forEach((player, i) => player.setTrain(from[i]));
         ui.playersUI.forEach((player) => player.setActive(false));
         ui.say(`Round ${this.match.round}`);
         await clock.tween(TIME.banner, (share) =>
