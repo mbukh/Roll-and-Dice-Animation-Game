@@ -249,6 +249,7 @@ class Session {
         Sound.play(kind);
         for (const step of ["come", "tow", "leave"]) {
             const from = scene.score;
+            if (kind === "truck" && step !== "come") Sound.play(step === "tow" ? "winch" : "leave");
             await animate(TIME.rescue[step], (share) => {
                 scene.rescue = { kind, step, share };
                 if (step !== "tow") return;

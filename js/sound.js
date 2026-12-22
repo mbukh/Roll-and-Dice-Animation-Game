@@ -48,6 +48,17 @@
         source.start(time);
     }
 
+    // A chugging motor: short beats that get faster and higher
+    function engine(at, length, from, to) {
+        for (let t = 0; t < length; ) {
+            const share = t / length;
+            const pitch = from + (to - from) * share;
+            tone(at + t, pitch * 1.3, pitch, 0.09, 0.07, "sawtooth");
+            noise(at + t, 420, 200, 0.06, 0.2);
+            t += 0.085 - 0.03 * share;
+        }
+    }
+
     const EFFECTS = {
         dice: () => [0, 0.09, 0.2, 0.33, 0.5].forEach((t) => noise(t, 2600, 1500, 0.05, 0.35, 3)),
         drive: () => {
@@ -62,9 +73,17 @@
         helicopter: () => {
             for (let i = 0; i < 22; i++) noise(i * 0.08, 180, 90, 0.06, 0.4);
         },
+        // The truck comes with a running engine and honks twice, winds the rope in, and drives off
         truck: () => {
-            for (let i = 0; i < 4; i++) tone(i * 0.4, 950, 950, 0.18, 0.05, "square");
+            engine(0, 1, 70, 95);
+            for (const at of [0.62, 0.84])
+                [370, 466].forEach((f) => tone(at, f, f * 0.98, 0.2, 0.045, "square"));
         },
+        winch: () => {
+            tone(0, 150, 300, 1.4, 0.05, "sawtooth");
+            for (let i = 0; i < 16; i++) noise(i * 0.08, 2400, 1700, 0.03, 0.3, 5);
+        },
+        leave: () => engine(0, 0.8, 80, 150),
         crash: () => {
             noise(0, 900, 90, 0.9, 0.7, 0.6);
             [0.9, 1.2, 1.5].forEach((t) => noise(t, 500, 120, 0.2, 0.4));
