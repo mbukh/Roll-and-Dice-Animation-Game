@@ -3,108 +3,181 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎢</text></svg>">
+    <!-- The pixel font never holds up the page: it is applied when it arrives -->
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap"
+        media="print" onload="this.media='all'">
     <link rel="stylesheet" href="./css/style.css">
-    <script src="./js/game.js" defer></script>
+    <script src="./js/rules.js" defer></script>
+    <script src="./js/track.js" defer></script>
+    <script src="./js/art.js" defer></script>
+    <script src="./js/scene.js" defer></script>
+    <script src="./js/store.js" defer></script>
+    <script src="./js/sound.js" defer></script>
     <script src="./js/gameUI.js" defer></script>
-    <title>Dice & Roll</title>
+    <script src="./js/game.js" defer></script>
+    <title>Roll & Coaster</title>
 </head>
 
 <body>
-    <div class="body-container">
-
-        <div id="modal">
-            <div class="container">
-                <div id="rules">
-                    <h1>Roll and Coaster</h1>
-                    <br />
-                    <p>This game isn't about fear. Rather about luck. Engage yourself against other tycoons or
-                        against AI. Take care of the passengers, but don't forget to entertain them with long routes.
-                        You can override AI actions by interrupting AI's turn.
-                    </p>
-                    <br />
-                </div>
+    <main id="modal">
+        <form class="container">
+            <header id="rules">
+                <div id="hero" aria-hidden="true"></div>
+                <h1>Roll & Coaster</h1>
+                <p>This game isn't about fear. Rather about luck. Take care of the passengers, but don't forget to
+                    entertain them with long routes.</p>
+            </header>
+            <button type="button" id="continue" hidden></button>
+            <section class="block">
+                <h2>Parks</h2>
+                <div id="park-rows"></div>
+                <button type="button" id="add-park">+ Add park</button>
+            </section>
+            <button id="start">Start</button>
+            <p id="aim"></p>
+            <details>
+                <summary>How to play</summary>
+                <ol id="steps">
+                    <li><svg class="icon"><use href="#i-dice" /></svg><b>Roll</b>
+                        <span>The train drives as many spots as you roll.</span></li>
+                    <li><i class="sign" id="step-limit"></i><b>Watch the limit</b>
+                        <span>Roll more than the sign says and the train derails. The limit drops with every roll.</span></li>
+                    <li><svg class="icon"><use href="#i-flag" /></svg><b>Hold</b>
+                        <span>Plant a flag to keep your spots. Then the next park plays.</span></li>
+                    <li><svg class="icon"><use href="#i-station" /></svg><b>Stop in the station</b>
+                        <span>That wins the round: pick a car or a loop, and visitors come.</span></li>
+                </ol>
+            </details>
+            <details>
+                <summary>Options</summary>
                 <div id="settings">
-                    <div>
-                        <span>How many player?</span>
-                        <input type="number" id="players-number" min="0" value="1">
-                    </div>
-                    <div>
-                        <span>Add some AI players?</span>
-                        <input type="number" id="players-ai-number" min="0" value="1">
-                    </div>
-                    <div>
-                        <span>Score to reach</span>
-                        <input type="number" id="max-score" min="1" value="50">
-                    </div>
-                    <div>
-                        <button id="start">start</button>
-                    </div>
+                    <fieldset id="goals" class="choice">
+                        <legend>Visitors to win</legend>
+                    </fieldset>
+                    <label>Track length
+                        <input type="number" id="max-score" inputmode="numeric">
+                    </label>
+                    <fieldset id="looks" class="choice">
+                        <legend>Scenery</legend>
+                    </fieldset>
+                </div>
+            </details>
+            <details id="records">
+                <summary>Records</summary>
+                <dl></dl>
+            </details>
+        </form>
+    </main>
+
+    <main id="dice-game" hidden>
+        <header id="top-bar">
+            <span id="round"></span>
+            <div id="race" aria-hidden="true"></div>
+            <button type="button" id="speed" title="Speed"></button>
+            <button type="button" id="sound" title="Sound"></button>
+            <button type="button" id="menu-button" title="Menu" aria-label="Menu"><svg class="icon"><use href="#i-menu" /></svg></button>
+        </header>
+
+        <div id="players-container"></div>
+
+        <section id="dice" aria-label="Dice">
+            <p id="tip" hidden></p>
+            <p id="message" role="status"></p>
+            <div class="numbers">
+                <div class="diceNumber"></div>
+                <span class="plus">+</span>
+                <div class="diceNumber"></div>
+                <output id="sum"></output>
+            </div>
+            <div id="limit">
+                <i class="sign"></i>
+                <div><b>Speed limit</b>
+                    <ol aria-hidden="true"></ol>
                 </div>
             </div>
+            <div id="odds">
+                <div id="gauge" role="img"></div>
+                <div id="legend" aria-hidden="true"></div>
+            </div>
+            <div class="dice-buttons">
+                <button type="button" id="roll"></button>
+                <button type="button" id="hold"></button>
+            </div>
+            <div id="cards" hidden></div>
+        </section>
+    </main>
+
+    <dialog id="menu" aria-label="Menu">
+        <h2>Paused</h2>
+        <button type="button" id="resume">Resume</button>
+        <button type="button" id="restart" data-confirm="Sure? Restart">Restart match</button>
+        <button type="button" id="quit" data-confirm="Sure? Quit">Quit to start</button>
+        <details>
+            <summary>How to play</summary>
+            <ul id="how-to"></ul>
+        </details>
+    </dialog>
+
+    <dialog id="match-end" aria-labelledby="winner">
+        <h2 id="winner"></h2>
+        <p id="match-facts"></p>
+        <ul id="news"></ul>
+        <p id="next-look"></p>
+        <div class="table">
+            <table>
+                <thead></thead>
+                <tbody></tbody>
+            </table>
         </div>
+        <button type="button" id="again">Play again</button>
+        <button type="button" id="change-setup">Change setup</button>
+    </dialog>
 
-        <div id="dice-game">
-
-            <div id="dice">
-                <div class="container">
-                    <!-- https://codepen.io/Pyremell/pen/eZGGXX/ -->
-                    <div id="confirm"><span data-confirm="YES">Are you sure?</span></div>
-                    <button id="restart">restart game</button>
-                    <div class="player-turn">
-                        Turn by
-                        @<span class="s"></span>
-                    </div>
-                    <div class="numbers">
-                        <div class="diceNumber"></div>
-                        <span class="plus">+</span>
-                        <div class="diceNumber"></div>
-                    </div>
-                    <div class="max-score">
-                        Score to finish:
-                        <span class="n">0</span>
-                    </div>
-                    <div class="dice-buttons">
-                        <button id="roll">Roll Dice (x<span class="n"></span>)</button>
-                        <button id="hold" class="wait">HOLD SCORE</button>
-                    </div>
-                </div>
+    <template id="player">
+        <article class="player">
+            <div class="roller-coaster">
+                <canvas aria-hidden="true"></canvas>
+                <div class="shout" hidden><b></b><small></small></div>
+                <div class="underdog" title="Last place: the station is one spot longer" hidden>Underdog</div>
             </div>
-
-            <div id="players-container">
-
-                <div id="player" class="player inactive" style="display:none;">
-                    <div class="roller-coaster">
-                        <svg>
-                            <path class="pattern" d="" />
-                            <path class="line" d="" />
-                            <path class="finish" d="" />
-                        </svg>
-                        <img class="coaster green" src="./assets/front.svg">
-                        <img class="coaster delayed1" src="./assets/back.svg">
-                    </div>
-                    <div class="player-stats">
-                        <div class="name">
-                            <span>@</span><span class="s">Generic Name</span>
-                            <span class="description"><span class="s">Real Player</span><i></i></span>
-                        </div>
-                        <div class="score"><span>Score:</span><span class="n">0</span></div>
-                        <div class="current-score"><span>+</span><span class="n">0</span></div>
-                        <div class="wins"><span>Wins:</span><span class="n">0</span></div>
-                    </div>
-                </div>
-
+            <div class="player-stats">
+                <div class="name"><span class="s"></span><small></small></div>
+                <div class="score"><span class="n"></span><span class="current-score"></span></div>
+                <ul class="parts">
+                    <li class="visitors" title="Visitors"><svg class="icon"><use href="#i-people" /></svg><span class="n"></span></li>
+                    <li class="cars" title="Cars"><svg class="icon"><use href="#i-car" /></svg><span class="n"></span></li>
+                    <li class="loops" title="Loops"><svg class="icon"><use href="#i-loop" /></svg><span class="n"></span></li>
+                    <li class="wins" title="Rounds won"><svg class="icon"><use href="#i-cup" /></svg><span class="n"></span></li>
+                </ul>
             </div>
-        </div>
-    </div>
+        </article>
+    </template>
 
-    <svg id="patterns" style="display: none;">
-        <defs>
-            <pattern id="fill-stripes" width="15" height="20" patternUnits="userSpaceOnUse">
-                <polygon points="0,0 0,40 2,40 2,0" />
-            </pattern>
-        </defs>
+    <template id="park-row">
+        <fieldset class="park-row">
+            <button type="button" class="swatch"></button>
+            <input type="text" class="park-name" maxlength="12" autocomplete="off" spellcheck="false" aria-label="Park name">
+            <select class="who" aria-label="Who plays"></select>
+            <button type="button" class="remove" aria-label="Remove park">×</button>
+            <small class="about"></small>
+        </fieldset>
+    </template>
+
+    <svg hidden>
+        <symbol id="i-dice" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M5 2h14a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3zm2.500 3.500a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm4.500 4.500a2 2 0 1 0 0 4 2 2 0 0 0 0-4z" /></symbol>
+        <symbol id="i-flag" viewBox="0 0 24 24"><path d="M4 2h2.500v20H4zM8 3l12 4.500L8 12z" /></symbol>
+        <symbol id="i-station" viewBox="0 0 24 24"><path d="M5 4h14l3 6H2zM4 11h2v8H4zm14 0h2v8h-2zM2 19h20v3H2zM10 13h4v5h-4z" /></symbol>
+        <symbol id="i-people" viewBox="0 0 24 24"><circle cx="8" cy="7" r="4" /><path d="M1 21v-3a7 6 0 0 1 14 0v3zM16 4a3.500 3.500 0 1 1 0 7zM17 21v-3q0-3-2-5 8-1 8 5v3z" /></symbol>
+        <symbol id="i-car" viewBox="0 0 24 24"><path d="M2 6h5l1.500 6H22v3a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3z" /><circle cx="7" cy="19" r="2.500" /><circle cx="17" cy="19" r="2.500" /></symbol>
+        <symbol id="i-loop" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M2 20h8c7 0 9-4 9-9a7 7 0 1 0-14 0c0 5 2 9 9 9h8" /></symbol>
+        <symbol id="i-cup" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M6 2h12v2h4v4a5 5 0 0 1-5 5 6 6 0 0 1-3.500 2.800V19H18v3H6v-3h4.500v-3.200A6 6 0 0 1 7 13a5 5 0 0 1-5-5V4h4zm0 4H4v2a3 3 0 0 0 2 2.800zm12 0v4.800A3 3 0 0 0 20 8V6z" /></symbol>
+        <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 5h18v3H3zm0 6h18v3H3zm0 6h18v3H3z" /></symbol>
+        <symbol id="i-sound" viewBox="0 0 24 24"><path d="M2 8h5l6-5v18l-6-5H2z" /><path fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" d="M16.500 8.500q2.500 3.500 0 7M19.500 5.500q5 6.500 0 13" /></symbol>
+        <symbol id="i-mute" viewBox="0 0 24 24"><path d="M2 8h5l6-5v18l-6-5H2z" /><path fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" d="M16.500 9l6 6m0-6l-6 6" /></symbol>
+        <symbol id="i-tip" viewBox="0 0 24 24"><path d="M12 1a8 8 0 0 0-4.500 14.500V18h9v-2.500A8 8 0 0 0 12 1zM8 19.500h8V21a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2z" /></symbol>
     </svg>
 </body>
 

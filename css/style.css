@@ -1,5 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap");
-
 :root {
     /* https://lospec.com/palette-list/alexnompes-dragon-45 */
 
@@ -48,91 +46,312 @@
     --color43: #272727;
     --color44: #161616;
     --color45: #090909;
+
+    --pixel: "Press Start 2P", monospace;
+    --text: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --radius: 14px;
 }
 * {
     box-sizing: border-box;
     margin: 0;
     padding: 0;
 }
+[hidden] {
+    display: none !important;
+}
 html,
 body {
-    width: 100vw;
-    height: 100vh;
-    font-family: "Press Start 2P", cursive;
+    height: 100%;
+    font: 15px/1.4 var(--text);
     color: var(--color2);
-    font-size: min(16px, min(3vw, 3vh));
-    overflow: hidden;
-}
-.body-container {
-    width: 100%;
-    height: 100%;
-    background: var(--color45);
-    display: flex;
-}
-p {
-    line-height: 2em;
-}
-/* ============= */
-/* ============= */
-/*     MODAL     */
-/* ============= */
-
-#modal {
-    display: none;
-    position: fixed;
-    z-index: 99;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
     background: var(--color44);
-    justify-content: center;
-    align-content: center;
-    align-items: center;
 }
-#modal .container {
-    width: clamp(400px, 80vw, 100%);
-    height: clamp(300px, 80vh, 100%);
-    gap: min(5vh, 40px);
-    margin-inline: 0.5em;
+button,
+input,
+select {
+    font: inherit;
+    color: inherit;
 }
-#modal #rules {
-    display: block;
-}
-#modal #settings {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    align-content: center;
-    gap: 1em;
-}
-#modal #settings > * {
-    width: 80%;
-    display: flex;
-    justify-content: space-between;
-    align-content: center;
-    align-items: center;
-}
-#modal #settings > :last-child {
-    flex-direction: row-reverse;
-}
-#modal input,
-#modal button {
-    font-family: inherit;
-    font-size: 2em;
-    text-align: center;
-    outline: none;
-    border: none;
-    background-color: var(--color43);
-    color: var(--color1);
-    width: 120px;
-    height: min(15vh, 80px);
+button,
+select,
+summary,
+input[type="radio"] {
     cursor: pointer;
 }
-#modal button {
-    padding: 10px;
-    width: fit-content;
+button {
+    min-height: 44px;
+    padding: 0 16px;
+    border: none;
+    border-radius: var(--radius);
+    background: var(--color42);
+    font-weight: 600;
+    transition: transform 0.08s, filter 0.15s;
+}
+button:hover:not(:disabled) {
+    filter: brightness(1.12);
+}
+button:active:not(:disabled) {
+    transform: translateY(2px);
+}
+button:disabled {
+    cursor: not-allowed;
+}
+:focus-visible {
+    outline: 3px solid var(--color20);
+    outline-offset: 2px;
+}
+small {
+    font-size: 13px;
+    font-weight: 400;
+}
+ul,
+ol {
+    list-style: none;
+}
+.icon {
+    width: 20px;
+    height: 20px;
+    flex: none;
+    fill: currentColor;
+}
+/* The speed limit sign, the same on the page and over the train */
+.sign {
+    display: grid;
+    place-items: center;
+    width: 60px;
+    height: 60px;
+    flex: none;
+    border: 9px solid var(--color8);
+    border-radius: 50%;
+    background: var(--color38);
+    color: var(--color43);
+    font: 800 24px/1 var(--text);
+}
+
+/* ================ */
+/* ================ */
+/*   Start screen   */
+/* ================ */
+
+#modal {
+    min-height: 100%;
+    display: grid;
+    place-items: center;
+    padding: 24px 16px;
+    background: radial-gradient(circle at 50% 0, var(--color42), var(--color44) 60%);
+}
+#modal .container {
+    width: min(760px, 100%);
+    display: grid;
+    gap: 18px;
+}
+#rules {
+    text-align: center;
+}
+#hero {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 18px;
+    border-bottom: 4px solid var(--color39);
+}
+#hero img {
+    width: clamp(56px, 16vw, 92px);
+    margin-bottom: -2px;
+}
+h1 {
+    margin-bottom: 14px;
+    font: clamp(20px, 5.5vw, 36px) / 1.3 var(--pixel);
+    color: var(--color5);
+}
+#rules p {
+    max-width: 60ch;
+    margin-inline: auto;
+    color: var(--color39);
+}
+#steps {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+}
+#steps li {
+    display: grid;
+    grid-template-rows: 40px auto 1fr;
+    justify-items: center;
+    align-items: center;
+    gap: 6px;
+    text-align: center;
+    font-size: 13px;
+}
+#steps li > span {
+    align-self: start;
+    color: var(--color39);
+}
+#steps b {
+    font-size: 15px;
+}
+#steps .icon {
+    width: 32px;
+    height: 32px;
+    color: var(--color37);
+}
+#steps .sign {
+    width: 40px;
+    height: 40px;
+    border-width: 6px;
+    font-size: 15px;
+}
+.block {
+    padding: 16px;
+    border-radius: var(--radius);
+    background: var(--color43);
+}
+.block h2,
+#settings legend,
+#settings > label {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--color39);
+}
+.block h2,
+#settings legend {
+    margin-bottom: 8px;
+}
+#park-rows {
+    display: grid;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+.park-row {
+    border: none;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: 60px 1fr 1fr 44px;
+    gap: 4px 8px;
+}
+.park-row .swatch {
+    display: grid;
+    place-items: center;
+    padding: 0;
+}
+.park-row .swatch img {
+    width: 44px;
+}
+.park-row .remove {
+    padding: 0;
+    font-size: 20px;
+}
+.park-row .about {
+    grid-column: 2 / -1;
+    color: var(--color39);
+}
+.park-row .about:empty {
+    display: none;
+}
+#modal :is(input[type="text"], input[type="number"], select) {
+    min-width: 0;
+    height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--color41);
+    border-radius: var(--radius);
+    background: var(--color44);
+    color: var(--color1);
+}
+#modal input:read-only {
+    border-color: transparent;
+}
+#settings {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 16px;
+}
+#settings > label {
+    display: grid;
+    gap: 8px;
+}
+#max-score {
+    width: 120px;
+}
+.choice {
+    border: none;
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.choice label {
+    position: relative;
+}
+.choice input {
+    position: absolute;
+    opacity: 0;
+}
+.choice label > span {
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid var(--color41);
+    border-radius: var(--radius);
+    font-weight: 600;
+    cursor: pointer;
+}
+.choice input:checked + span {
+    border-color: var(--color37);
+    background: var(--color37);
+    color: var(--color43);
+}
+.choice input:disabled + span {
+    border-style: dashed;
+    color: var(--color40);
+    cursor: not-allowed;
+}
+.choice input:focus-visible + span {
+    outline: 3px solid var(--color20);
+    outline-offset: 2px;
+}
+#continue {
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    min-height: 56px;
+    background: var(--color23);
+    color: var(--color43);
+}
+#start {
+    min-height: 60px;
+    font: 18px var(--pixel);
+    background: var(--color37);
+    color: var(--color43);
+    box-shadow: 0 5px 0 var(--color34);
+}
+#aim {
+    text-align: center;
+    color: var(--color39);
+}
+#modal details {
+    padding: 0 16px;
+    border-radius: var(--radius);
+    background: var(--color43);
+}
+#modal details[open] {
+    padding-bottom: 16px;
+}
+#modal summary {
+    min-height: 44px;
+    line-height: 44px;
+    font-weight: 600;
+    color: var(--color39);
+}
+#records dl {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 6px 16px;
+}
+#records dd {
+    text-align: right;
+    font-weight: 600;
 }
 
 /* ============== */
@@ -141,51 +360,70 @@ p {
 /* ============== */
 
 #dice-game {
-    width: 100%;
-    display: flex;
-    justify-content: center;
-}
-#dice-game #players-container {
-    width: 100%;
-    display: flex;
-    font-size: 80%;
-}
-#dice-game #players-container .player {
-    --player-color: var(--color07);
-    flex: 1;
+    height: 100vh;
+    height: 100dvh;
     display: flex;
     flex-direction: column;
-    opacity: 1;
-    transition: opacity 0.5s ease-in-out;
-}
-#dice-game #players-container .player.inactive {
-    opacity: 0.2;
-}
-#dice-game #players-container .roller-coaster {
-    position: relative;
-    width: 100%;
-    height: 100%;
+    gap: 8px;
+    padding: 8px;
     overflow: hidden;
-    flex: 5;
 }
-#dice-game #players-container .player-stats {
-    font-size: min(min(5vw, 5vh), 2em);
-    flex: 2;
-    padding-block: 1em;
+#top-bar {
     display: flex;
-    flex-direction: column;
     align-items: center;
-    justify-content: center;
-    align-content: center;
+    gap: 8px;
+}
+#top-bar button {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    padding: 0;
+}
+#round {
+    margin-inline: 6px 10px;
+    white-space: nowrap;
+    font: 12px var(--pixel);
+}
+#race {
     position: relative;
-    background: var(--color43);
-    border-radius: 1rem;
+    flex: 1;
+    height: 10px;
+    margin-inline: 16px 86px;
+    border-radius: 5px;
+    background: linear-gradient(90deg, var(--color42), var(--color41));
 }
-#dice-game #players-container .player.inactive .player-stats {
-    background: var(--color45);
+#race .marker {
+    --share: 0;
+    --lane: 0px;
+    position: absolute;
+    top: calc(50% + var(--lane));
+    left: calc(var(--share) * 100%);
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 28px;
+    border: 2px solid var(--color38);
+    border-radius: 9px;
+    transform: translate(calc(-50% + var(--side, 0px)), -50%);
 }
-#dice-game #players-container .player-stats > * {
-    padding-inline-end: 20px;
+#race .marker img {
+    width: 28px;
+}
+#race .goal {
+    position: absolute;
+    left: calc(100% + 24px);
+    top: 50%;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    transform: translateY(-50%);
+    font-weight: 700;
+}
+#players-container {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    gap: 8px;
 }
 
 /* ================== */
@@ -193,83 +431,166 @@ p {
 /*       Player       */
 /* ================== */
 
-.player-stats .name {
-    color: var(--color18);
-    text-decoration: dashed;
+.player {
     flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    border-radius: 18px;
+    overflow: hidden;
+    background: var(--color43);
+    opacity: 0.7;
+    transition: opacity 0.3s ease-in-out;
+}
+.player.active {
+    opacity: 1;
+    box-shadow: 0 0 0 3px var(--color37);
+}
+.roller-coaster {
     position: relative;
-}
-.player-stats .name::after {
-    content: "i";
-    position: absolute;
-    right: 0;
-    top: -0.7em;
-    display: block;
-    font-size: 60%;
-    padding: 0.1em;
-    color: var(--color2);
-}
-.player.inactive .player-stats .name {
-    color: var(--color1);
-}
-/* http://www.menucool.com/tooltip/css-tooltip */
-.player-stats .name .description {
-    display: inline-block;
-    position: absolute;
-    z-index: 20;
-    top: -1em;
-    left: 50%;
-    transform: translate(-50%, -100%);
-    font-size: 0.6em;
-    font-weight: 200;
-    color: var(--color42);
-    background: var(--color22);
-    min-width: 200px;
-    padding: 10px 20px;
-    border-radius: 8px;
-    box-shadow: 0 1px 8px rgba(0, 0, 0, 0.5);
-    display: none;
-}
-.player-stats .name:hover .description {
-    display: block;
-}
-.player-stats .name .description i {
-    position: absolute;
-    top: 100%;
-    left: 50%;
-    margin-left: -12px;
-    width: 24px;
-    height: 12px;
+    flex: 1;
+    min-height: 0;
     overflow: hidden;
 }
-.player-stats .name .description i::after {
-    content: "";
+.roller-coaster canvas {
     position: absolute;
-    width: 12px;
-    height: 12px;
-    left: 50%;
-    transform: translate(-50%, -50%) rotate(45deg);
-    background-color: #eeeeee;
-    box-shadow: 0 1px 8px rgba(0, 0, 0, 0.5);
+    inset: 0;
+    width: 100%;
+    height: 100%;
 }
-
-.player-stats .current-score {
-    flex: 1;
-    padding-block: 0.5em;
+.shout {
+    position: absolute;
+    inset: 8% 0 auto;
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    padding-inline: 8px;
+    text-align: center;
+    color: var(--color38);
+    animation: pop 0.25s ease-out;
 }
-.player-stats .current-score.clear {
-    opacity: 0;
-    animation: blinker 0.25s cubic-bezier(0.5, 0, 1, 1) infinite alternate;
+.shout b {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    font: clamp(14px, 2.4vw, 32px) / 1.3 var(--pixel);
+    text-shadow: 3px 3px 0 var(--color43), -1px -1px 0 var(--color43),
+        1px -1px 0 var(--color43), -1px 1px 0 var(--color43);
+}
+.shout small {
+    padding: 4px 12px;
+    border-radius: 99px;
+    background: var(--color43);
+    font-size: 15px;
+    font-weight: 700;
+}
+.shout small:empty {
+    display: none;
+}
+.shout.good b {
+    color: var(--color23);
+}
+.shout.bad {
+    justify-items: start;
+    padding-inline: 20px;
+}
+.shout.bad.right {
+    justify-items: end;
+}
+.shout.bad b {
+    color: var(--color4);
+}
+.shout.bad small {
+    background: var(--color8);
+}
+@keyframes pop {
+    from {
+        transform: scale(0.6);
+    }
+}
+.player-stats {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 10px 14px;
+}
+.player-stats .name {
+    display: contents;
+}
+.player-stats .name small {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin-top: -6px;
+}
+.player-stats .name :is(span, small) {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.player-stats .name span {
+    font: 13px/1.5 var(--pixel);
+    color: var(--color20);
+}
+.player-stats .name small {
+    color: var(--color39);
 }
 .player-stats .score {
-    flex: 1;
+    white-space: nowrap;
+    font: 16px var(--pixel);
 }
-.player-stats .wins {
-    flex: 1;
+.player-stats .current-score {
+    margin-left: 6px;
+    color: var(--color24);
 }
-.player-stats .wins.update {
-    opacity: 0;
-    animation: blinker 0.25s cubic-bezier(0.5, 0, 1, 1) infinite alternate;
+.player-stats .parts {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.player-stats .parts li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 99px;
+    background: var(--color42);
+    font-weight: 700;
+}
+.player-stats .parts .icon {
+    width: 16px;
+    height: 16px;
+    color: var(--color37);
+}
+.player-stats .parts .visitors {
+    background: var(--color2);
+    color: var(--color43);
+}
+.player-stats .parts .visitors .icon {
+    color: inherit;
+}
+.current-score.clear,
+.parts .update {
+    animation: blinker 0.25s cubic-bezier(0.5, 0, 1, 1) 8 alternate;
+}
+.current-score.clear {
+    color: var(--color5);
+}
+@keyframes blinker {
+    to {
+        opacity: 0;
+    }
+}
+.underdog {
+    position: absolute;
+    left: 10px;
+    top: 10px;
+    padding: 3px 10px;
+    border-radius: 99px;
+    background: var(--color23);
+    color: var(--color43);
+    font-size: 13px;
+    font-weight: 700;
 }
 
 /* ================ */
@@ -278,319 +599,877 @@ p {
 /* ================ */
 
 #dice {
-    position: fixed;
-    z-index: 10;
-    top: 50%;
-    left: 50%;
-    background-color: #f4fae0aa;
-    box-shadow: 0px 0px 10px var(--color42);
-    border-radius: 0.5em;
-    backdrop-filter: blur(6px);
-    transform: translate(-50%, -50%);
-    text-align: center;
-    opacity: 0.3;
-    transition: opacity 0.2s ease-in-out;
-    color: var(--color42);
-    cursor: move;
-}
-#dice.hide,
-#dice.hide:hover {
-    opacity: 0;
-    z-index: -10;
-    transition: opacity 0.5s linear;
-}
-#dice:hover {
-    opacity: 1;
-}
-#dice .container {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-}
-#dice .numbers {
-    padding: 10px 30px;
-    display: flex;
-    justify-content: space-evenly;
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) minmax(260px, 0.75fr);
     align-items: center;
-    align-content: center;
-    gap: 30px;
+    gap: 8px 24px;
+    width: min(1180px, 100%);
+    min-height: 168px;
+    margin-inline: auto;
+    padding: 12px 20px;
+    border-radius: 20px;
+    background: var(--color22);
+    color: var(--color42);
 }
-#dice .diceNumber {
+/* The very first roll: dice, limit and one button */
+#dice.fresh {
+    grid-template-columns: auto auto minmax(260px, 1fr);
+}
+#dice.fresh :is(#odds, #hold, #limit ol) {
+    display: none;
+}
+#dice.fresh .dice-buttons {
+    grid-template-columns: 1fr;
+}
+#dice.over {
+    box-shadow: inset 0 0 0 4px var(--color8);
+}
+#message,
+#tip {
+    grid-column: 1 / -1;
+    text-align: center;
+}
+#message {
+    min-height: 1.4em;
+    font-weight: 600;
+}
+#tip {
     display: flex;
     justify-content: center;
     align-items: center;
-    align-content: center;
-    height: min(100px, min(15vw, 15vh));
-    width: min(100px, min(15vw, 15vh));
-    padding: 8px 0 0 8px;
-    border: 1px solid var(--color44);
-    border-radius: 10px;
-    font-size: min(min(10vw, 10vh), 80px);
-    color: var(--color1);
-    text-shadow: 1px 1px 2px var(--color43);
-}
-#dice .max-score,
-#dice .player-turn {
-    font-size: 80%;
-    padding: 20px;
-}
-#dice .dice-buttons {
-    display: flex;
-    justify-content: space-between;
-    gap: 1px;
-}
-#dice button {
-    background-color: var(--color38);
-    border-radius: 0.5em;
-    border: none;
+    gap: 8px;
+    padding: 8px 14px;
+    border-radius: var(--radius);
+    background: var(--color20);
     color: var(--color43);
-    font-weight: 600;
-    padding: 10px;
-    text-transform: uppercase;
-    width: 100%;
-    cursor: pointer;
-    opacity: 1;
-    white-space: nowrap;
+    text-align: left;
 }
-#dice button:hover {
-    opacity: 0.6;
+#dice .numbers {
+    display: grid;
+    grid-template-columns: auto auto auto;
+    align-items: center;
+    justify-items: center;
+    gap: 4px 8px;
 }
-#dice button.wait,
-#dice button.wait:hover {
-    opacity: 0.1;
-    cursor: not-allowed;
+#dice .plus {
+    font: 14px var(--pixel);
 }
-#dice #confirm {
-    width: 100%;
-    height: 0;
-    overflow: hidden;
-    position: absolute;
-    transform: translateY(-100%);
-    transition: height 0.3s cubic-bezier(0.75, 0.25, 0.25, 1);
-    font-size: 60%;
-    color: var(--color2);
+#dice .diceNumber {
+    display: grid;
+    grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+    place-items: center;
+    width: 64px;
+    height: 64px;
+    padding: 8px;
+    border-radius: 14px;
+    background: var(--color38);
+    box-shadow: inset 0 -5px 0 var(--color39), 0 2px 6px rgba(0, 0, 0, 0.25);
 }
-#dice #confirm.activated {
-    height: 30px;
+#dice .diceNumber i {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: var(--color43);
 }
-#dice #confirm span {
-    display: inline-block;
-    background-color: var(--color42);
-    width: 220px;
-    height: 30px;
-    padding-top: 10px;
-    border-radius: 6px 6px 0 0;
+#sum {
+    grid-column: 1 / -1;
+    min-height: 22px;
+    font: 16px/22px var(--pixel);
 }
-#dice #confirm.activated span:hover::after {
-    content: attr(data-confirm);
-    position: absolute;
-    left: 50%;
-    transform: translateX(-50%);
-    top: 0;
-    z-index: 2;
-    display: inline-block;
-    background-color: var(--color42);
-    width: 220px;
-    height: 30px;
-    padding-top: 10px;
-    border-radius: 0.5em 0.5em 0 0;
-    color: var(--color7);
-    cursor: pointer;
+#dice.over #sum {
+    color: var(--color8);
 }
-#dice #restart {
-    padding: 0;
-    height: 20px;
-    font-size: 80%;
+#dice .tumble {
+    animation: tumble 0.3s linear infinite;
 }
-#dice #restart:hover {
-    opacity: 0.8;
-    color: var(--color2);
-    background: var(--color7);
+#dice .tumble:last-of-type {
+    animation-direction: reverse;
 }
-#dice #confirm:hover ~ #restart {
-    opacity: 1;
-    color: var(--color2);
-    background: var(--color7);
-}
-#dice #roll {
-    border-radius: 0.5em 0 0 0.5em;
-    background-color: var(--color37);
-    flex: 2;
-}
-#dice #hold {
-    border-radius: 0 0.5em 0.5em 0;
-    background-color: var(--color2);
-    flex: 1;
-}
-
-/* ================== */
-/* ================== */
-/* SVG path generator */
-/* https://stackoverflow.com/questions/68512066/creating-random-svg-curves-in-javascript-while-avoiding-sharp-turns */
-/* ================== */
-
-.roller-coaster svg {
-    position: absolute;
-    stroke: rgba(102, 102, 102, 0.2);
-    border-radius: 1rem;
-    background-color: var(--player-color);
-    filter: blur(1rem);
-    animation-name: blur;
-    animation-duration: 0.5s;
-    animation-timing-function: ease-in-out;
-    animation-fill-mode: forwards;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    stroke-width: 0.25rem;
-    fill: none;
-}
-.roller-coaster img {
-    filter: drop-shadow(0px 0px 1px white) drop-shadow(0px 0px 1px white)
-        drop-shadow(0px 0px 1px white) drop-shadow(0px 0px 1px white);
-}
-.roller-coaster img.green {
-    filter: invert(48%) sepia(79%) saturate(2400%) hue-rotate(16deg)
-        brightness(118%) contrast(119%) drop-shadow(0px 0px 1px white)
-        drop-shadow(0px 0px 1px white) drop-shadow(0px 0px 1px white)
-        drop-shadow(0px 0px 1px white);
-}
-@keyframes blur {
+@keyframes tumble {
+    50% {
+        transform: translateY(-10px) rotate(180deg);
+    }
     100% {
-        filter: blur(0rem);
-    }
-}
-.roller-coaster svg path {
-    --dash-start: 20000000;
-    --dash-end: 0;
-    --stroke: none;
-    filter: drop-shadow(3px 3px 2px rgb(0 0 0 / 0.4));
-    stroke: var(--stroke);
-    fill: none;
-    animation: grow 5000s cubic-bezier(0.75, 0.25, 0.25, 1) forwards;
-    stroke-dasharray: var(--dash-start);
-    stroke-dashoffset: var(--dash-start);
-}
-.roller-coaster svg path.pattern {
-    /* https://philiprogers.com/svgpatterns/#verticalstripes */
-    /* http://iros.github.io/patternfills/sample_svg.html */
-    /* fill: url("#patterns #fill-stripes"); */
-    fill: var(--color2);
-}
-.roller-coaster svg path.line {
-    --stroke: #00ffbfbf;
-}
-.roller-coaster svg path.finish {
-    --stroke: #ff4800bf;
-    --dash-start: 0;
-    animation: blinker 0.6s cubic-bezier(0.5, 0, 1, 1) infinite alternate;
-    animation-play-state: paused;
-    opacity: 0;
-}
-@keyframes grow {
-    from {
-        stroke-dashoffset: var(--dash-start);
-    }
-    to {
-        stroke-dashoffset: var(--dash-end);
-    }
-}
-@keyframes blinker {
-    to {
-        opacity: 1;
-    }
-}
-
-/* ============ */
-/* ============ */
-/* Moving parts */
-/* ============ */
-
-.coaster {
-    --size: 25px;
-    --gap: 15px;
-    --length: calc(3 * (var(--size) + var(--gap)));
-    --place: 0;
-    --offset: calc(var(--place) * (var(--size) + var(--gap)));
-    --old-progress: 0; /* changes inline by JS */
-
-    --progress: 0; /* changes inline by JS */
-
-    --animate-from: calc(var(--old-progress) - var(--offset));
-    --animate-to: calc(var(--progress) - var(--offset));
-    position: absolute;
-    /* left: 0;
-    top: 0; */
-
-    transform: translate(-50%, -50%);
-    offset-path: path(var(--offset-path)); /* inline variable by JS; */
-
-    offset-distance: calc(var(--old-progress) - var(--offset));
-    /* https://cubic-bezier.com/#.6,0,.5,1.09 */
-
-    animation: move 2500ms forwards cubic-bezier(0.9, 0, 0.5, 1.1);
-    animation-delay: calc(var(--place) * 0.25s);
-    width: var(--size);
-    height: auto;
-}
-.delayed1 {
-    --place: 1;
-}
-.delayed2 {
-    --place: 2;
-}
-.delayed3 {
-    --place: 3;
-}
-.delayed4 {
-    --place: 4;
-}
-.delayed5 {
-    --place: 5;
-}
-.delayed6 {
-    --place: 6;
-}
-.delayed7 {
-    --place: 7;
-}
-.delayed8 {
-    --place: 8;
-}
-.delayed9 {
-    --place: 9;
-}
-.delayed10 {
-    --place: 10;
-}
-@keyframes move {
-    from {
-        offset-distance: var(--animate-from);
-    }
-    to {
-        offset-distance: var(--animate-to);
-    }
-}
-.coaster.free-fall {
-    animation: free-fall 2s cubic-bezier(0.4, 0, 1, 1);
-    animation-fill-mode: both;
-    offset-path: none;
-    transform: rotate(0deg);
-    animation-delay: calc(var(--place) * 0.1s);
-}
-@keyframes free-fall {
-    to {
-        top: 150%;
         transform: rotate(360deg);
     }
 }
+#limit {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 14px;
+}
+#limit .sign.dropped {
+    animation: drop 0.5s ease-out;
+}
+#dice.over .sign {
+    animation: wobble 0.15s linear 5;
+}
+@keyframes drop {
+    from {
+        transform: translateY(-14px) scale(1.3);
+    }
+}
+@keyframes wobble {
+    25% {
+        transform: rotate(-14deg);
+    }
+    75% {
+        transform: rotate(14deg);
+    }
+}
+#limit ol {
+    display: flex;
+    gap: 3px;
+    margin-top: 6px;
+}
+#limit li {
+    display: grid;
+    place-items: center;
+    min-width: 24px;
+    height: 24px;
+    border-radius: 7px;
+    background: var(--color39);
+    font-size: 13px;
+    font-weight: 700;
+}
+#limit li.done {
+    opacity: 0.4;
+}
+#limit li.now {
+    background: var(--color8);
+    color: var(--color38);
+}
+#odds {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+}
+#gauge {
+    display: flex;
+    align-items: end;
+    gap: 4px;
+    height: 72px;
+    font-size: 13px;
+    font-weight: 700;
+}
+#gauge .bar {
+    flex: 1;
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    border-radius: 6px;
+}
+#gauge .bar i {
+    --ways: 1;
+    width: 100%;
+    height: calc(var(--ways) * 8px);
+    border-radius: 5px;
+}
+#gauge [data-type="safe"] i,
+#legend [data-type="safe"]::before {
+    background: var(--color35);
+}
+#gauge [data-type="stop"] i,
+#legend [data-type="stop"]::before {
+    background: var(--color42);
+}
+#gauge [data-type="wipeout"] i,
+#legend [data-type="wipeout"]::before {
+    background: repeating-linear-gradient(45deg, var(--color8) 0 4px, var(--color4) 4px 8px);
+}
+#gauge [data-type="crash"] i,
+#legend [data-type="crash"]::before {
+    background: repeating-linear-gradient(0deg, var(--color6) 0 3px, var(--color23) 3px 6px);
+}
+#gauge .bar.rolled {
+    background: var(--color42);
+    color: var(--color38);
+}
+#legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    min-height: 18px;
+    font-size: 13px;
+    line-height: 18px;
+}
+#legend span {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+}
+#legend span::before {
+    content: "";
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+}
+#dice .dice-buttons {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    gap: 10px;
+}
+#dice .dice-buttons button {
+    display: grid;
+    grid-template-columns: auto auto;
+    place-content: center;
+    align-items: center;
+    gap: 4px 8px;
+    min-height: 84px;
+    padding: 0 8px;
+    color: var(--color43);
+}
+#dice .dice-buttons b {
+    justify-self: start;
+    font: 16px var(--pixel);
+}
+#dice .dice-buttons small {
+    grid-column: 1 / -1;
+    font-weight: 600;
+}
+#roll {
+    --risk: 0%;
+    background: color-mix(in srgb, var(--color5) var(--risk), var(--color36));
+    box-shadow: 0 5px 0 rgba(0, 0, 0, 0.3);
+}
+#hold {
+    background: var(--color24);
+    box-shadow: 0 5px 0 rgba(0, 0, 0, 0.3);
+}
+#dice .dice-buttons button:disabled {
+    background: var(--color39);
+    color: var(--color41);
+    box-shadow: none;
+}
+#cards {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+#dice.picking > :not(#message, #tip, #cards) {
+    display: none;
+}
+#cards .card {
+    position: relative;
+    display: grid;
+    grid-template-columns: 76px 1fr;
+    align-content: center;
+    align-items: center;
+    gap: 2px 14px;
+    min-height: 112px;
+    padding: 10px 14px;
+    text-align: left;
+    color: var(--color43);
+    background: var(--color4);
+}
+#cards .card.loop {
+    background: var(--color37);
+}
+#cards .card > * {
+    grid-column: 2;
+}
+#cards .card > :is(img, .icon) {
+    grid-column: 1;
+    grid-row: 1 / span 5;
+    width: 76px;
+    height: 60px;
+}
+#cards .card span {
+    font-weight: 500;
+}
+#cards .card strong {
+    font: 15px/1.5 var(--pixel);
+}
+#cards kbd {
+    position: absolute;
+    top: 8px;
+    right: 10px;
+    padding: 1px 8px;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.12);
+    font: inherit;
+}
+#cards .card:disabled {
+    background: var(--color39);
+    color: var(--color41);
+}
 
-@media (max-height: 700px) and (orientation: landscape) {
-    #modal #settings {
-        display: grid;
+/* =================== */
+/* =================== */
+/*  Menu and match end */
+/* =================== */
+
+dialog {
+    width: min(640px, calc(100% - 32px));
+    max-height: calc(100% - 32px);
+    margin: auto;
+    padding: 24px;
+    overflow: auto;
+    border: none;
+    border-radius: 20px;
+    background: var(--color43);
+    color: var(--color2);
+}
+dialog::backdrop {
+    background: rgba(0, 0, 0, 0.6);
+}
+dialog h2 {
+    margin-bottom: 16px;
+    font: 18px/1.5 var(--pixel);
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+dialog > button {
+    display: block;
+    width: 100%;
+    margin-top: 10px;
+}
+dialog button.sure {
+    background: var(--color8);
+}
+#resume,
+#again {
+    background: var(--color37);
+    color: var(--color43);
+}
+#menu summary {
+    min-height: 44px;
+    margin-top: 12px;
+    line-height: 44px;
+    font-weight: 600;
+}
+#how-to {
+    padding-left: 20px;
+    list-style: disc;
+}
+#how-to li {
+    margin-bottom: 8px;
+}
+#match-facts {
+    text-align: center;
+    color: var(--color39);
+}
+#news {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+}
+#news:not(:empty) {
+    margin-top: 14px;
+}
+#news li {
+    padding: 4px 12px;
+    border-radius: 99px;
+    background: var(--color23);
+    color: var(--color43);
+    font-weight: 700;
+}
+#next-look {
+    margin-top: 12px;
+    text-align: center;
+    color: var(--color37);
+}
+#next-look:empty {
+    display: none;
+}
+#match-end .table {
+    margin-block: 16px;
+    overflow-x: auto;
+}
+#match-end table {
+    width: 100%;
+    border-collapse: collapse;
+}
+#match-end :is(th, td) {
+    padding: 9px 6px;
+    text-align: right;
+    font-weight: 500;
+}
+#match-end th {
+    font-size: 13px;
+    color: var(--color39);
+}
+#match-end :is(th, td):nth-child(2) {
+    text-align: left;
+}
+#match-end tbody tr:first-child {
+    color: var(--color23);
+    font-weight: 700;
+}
+
+/* ================ */
+/* ================ */
+/*  Small screens   */
+/* ================ */
+
+/* With many parks the active one gets more room */
+@media (min-width: 701px) {
+    #players-container:has(> :nth-child(3)) > .active {
+        flex-grow: 1.7;
+    }
+}
+
+@media (max-width: 1000px) and (min-height: 501px) {
+    #dice,
+    #dice.fresh {
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: 8px 16px;
+        padding: 10px 12px;
+    }
+    #odds,
+    #dice .dice-buttons {
+        grid-column: 1 / -1;
+    }
+    #dice .numbers {
+        grid-template-columns: repeat(4, auto);
+    }
+    #sum {
+        grid-column: auto;
+        min-width: 66px;
+    }
+    #dice .diceNumber {
+        width: 46px;
+        height: 46px;
+        padding: 6px;
+        border-radius: 11px;
+    }
+    #dice .diceNumber i {
+        width: 8px;
+        height: 8px;
+    }
+    #dice .dice-buttons button {
+        min-height: 60px;
+    }
+    #gauge {
+        height: 60px;
+    }
+    #gauge .bar i {
+        height: calc(var(--ways) * 6px);
+    }
+}
+
+@media (max-width: 700px) and (orientation: portrait) {
+    #steps {
         grid-template-columns: 1fr 1fr;
     }
-    #modal #settings > * {
+    .park-row {
+        grid-template-columns: 60px 1fr 44px;
+    }
+    .park-row .who {
+        grid-column: 2 / -1;
+        grid-row: 2;
+    }
+    #top-bar {
+        flex-wrap: wrap;
+        justify-content: end;
+    }
+    #round {
+        margin-right: auto;
+    }
+    #race {
+        order: 1;
+        flex: 0 0 calc(100% - 100px);
+        margin: 8px 80px 12px 20px;
+    }
+    #message {
+        min-height: 2.8em;
+        font-size: 14px;
+    }
+    #dice:has(#tip:not([hidden])) #message {
+        display: none;
+    }
+    #tip {
+        padding: 6px 12px;
+        font-size: 14px;
+        line-height: 1.3;
+    }
+    #limit {
+        gap: 8px;
+        justify-self: end;
+        font-size: 13px;
+    }
+    #limit .sign {
+        width: 44px;
+        height: 44px;
+        border-width: 7px;
+        font-size: 17px;
+    }
+    #limit ol {
+        gap: 2px;
+        margin-top: 3px;
+    }
+    #limit li {
+        min-width: 19px;
+        height: 20px;
+        border-radius: 5px;
+        font-size: 12px;
+    }
+    #sum {
+        min-width: 44px;
+        font-size: 12px;
+    }
+    #dice .numbers {
+        gap: 4px;
+    }
+    #dice .plus {
+        font-size: 12px;
+    }
+    #dice .diceNumber {
+        width: 40px;
+        height: 40px;
+        padding: 5px;
+    }
+    #dice .diceNumber i {
+        width: 7px;
+        height: 7px;
+    }
+    #cards .card {
+        grid-template-columns: 1fr;
+        align-content: start;
+        padding: 10px;
+        font-size: 14px;
+    }
+    #cards .card > *,
+    #cards .card > :is(img, .icon) {
+        grid-column: 1;
+        grid-row: auto;
+    }
+    #cards .card > :is(img, .icon) {
+        width: 52px;
+        height: 40px;
+    }
+    dialog {
+        padding: 18px 14px;
+    }
+    #match-end table {
+        font-size: 13px;
+    }
+    #match-end :is(th, td) {
+        padding-inline: 3px;
+    }
+    #match-end th {
+        font-size: 12px;
+    }
+    /* No room for the place and the perfect stops */
+    #match-end :is(th, td):is(:nth-child(1), :nth-child(5)) {
+        display: none;
+    }
+    /* The active park is large, the rivals are strips */
+    #players-container {
+        flex-direction: column;
+    }
+    .player {
+        flex: 0 0 68px;
+        flex-direction: row;
+    }
+    .player .player-stats {
+        width: 50%;
+        align-content: center;
+        gap: 2px 8px;
+        padding: 4px 10px;
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .player:not(.active):not(:only-child) :is(.cars, .loops, .wins, .name small) {
+        display: none;
+    }
+    .player.active,
+    .player:only-child {
+        flex: 1;
+        flex-direction: column;
+        min-height: 0;
+    }
+    .player.active .player-stats,
+    .player:only-child .player-stats {
         width: 100%;
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .player:not(.active):not(:only-child) .name span {
+        grid-column: 1 / -1;
+    }
+    .player:not(.active):not(:only-child) .parts {
+        grid-column: 1;
+        grid-row: 2;
+    }
+    .player:not(.active):not(:only-child) .score {
+        grid-column: 2;
+        grid-row: 2;
+        font-size: 13px;
+    }
+    .player:not(.active):not(:only-child) .shout b {
+        font-size: 12px;
+    }
+    .player:not(.active):not(:only-child) .shout small {
+        font-size: 12px;
+        padding: 1px 8px;
+    }
+    .player:not(.active):not(:only-child) .underdog {
+        inset: 4px auto auto 4px;
+        font-size: 12px;
+        padding: 1px 8px;
+    }
+}
+
+/* Four parks on a phone: thinner strips for the rivals */
+@media (max-width: 700px) and (min-height: 721px) and (orientation: portrait) {
+    #players-container:has(> :nth-child(4)) > .player:not(.active) {
+        flex-basis: 50px;
+    }
+    #players-container:has(> :nth-child(4)) > .player:not(.active) .player-stats {
+        gap: 0 8px;
+        padding-block: 2px;
+    }
+    #players-container:has(> :nth-child(4)) > .player:not(.active) .parts li {
+        padding-block: 1px;
+    }
+}
+
+/* Short phones: everything but the active track gets smaller */
+@media (max-width: 700px) and (max-height: 720px) and (orientation: portrait) {
+    #dice-game,
+    #players-container {
+        gap: 5px;
+    }
+    #dice {
+        min-height: 0;
+        gap: 4px 12px;
+        padding: 6px 10px;
+    }
+    #message {
+        min-height: 1.4em;
+        font-size: 13px;
+    }
+    #tip {
+        padding: 4px 10px;
+        font-size: 13px;
+    }
+    #gauge {
+        height: 40px;
+        font-size: 12px;
+        line-height: 1.2;
+    }
+    #gauge .bar i {
+        height: calc(var(--ways) * 3.6px);
+    }
+    #dice .dice-buttons button {
+        min-height: 46px;
+        gap: 2px 8px;
+    }
+    #race {
+        margin-block: 2px 8px;
+    }
+    .player:not(.active):not(:only-child) {
+        flex-basis: 34px;
+    }
+    .player:not(.active):not(:only-child) .player-stats {
+        width: 72%;
+        grid-template-columns: minmax(0, 1fr) auto auto;
+    }
+    .player:not(.active):not(:only-child) :is(.name span, .parts, .score) {
+        grid-column: auto;
+        grid-row: 1;
+    }
+    .player-stats {
+        gap: 4px 12px;
+        padding: 5px 12px;
+    }
+    .player-stats .name small {
+        display: none;
+    }
+    #cards .card > :is(img, .icon) {
+        display: none;
+    }
+    #cards .card {
+        min-height: 0;
+        padding: 6px 10px;
+        font-size: 13px;
+    }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+    dialog {
+        padding: 14px 20px;
+    }
+    dialog h2 {
+        margin-bottom: 6px;
+    }
+    #match-end .table {
+        margin-block: 4px;
+    }
+    #match-end :is(th, td) {
+        padding-block: 1px;
+    }
+    #match-end[open] {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0 10px;
+    }
+    #match-end > :not(button) {
+        grid-column: 1 / -1;
+    }
+    #dice-game {
+        gap: 4px;
+        padding: 4px;
+    }
+    #dice {
+        grid-template-columns: auto auto minmax(0, 1fr) minmax(190px, 0.55fr);
+        min-height: 0;
+        padding: 5px 12px;
+        gap: 2px 12px;
+    }
+    #message {
+        font-size: 13px;
+        min-height: 1.3em;
+    }
+    #tip {
+        padding: 2px 12px;
+        font-size: 13px;
+    }
+    #dice .diceNumber {
+        width: 38px;
+        height: 38px;
+        padding: 4px;
+        border-radius: 9px;
+    }
+    #dice .diceNumber i {
+        width: 7px;
+        height: 7px;
+    }
+    #sum {
+        min-height: 14px;
+        font-size: 12px;
+        line-height: 14px;
+    }
+    #limit {
+        gap: 8px;
+    }
+    #limit .sign {
+        width: 44px;
+        height: 44px;
+        border-width: 7px;
+        font-size: 17px;
+    }
+    #limit b {
+        display: none;
+    }
+    #limit ol {
+        display: grid;
+        grid-template-columns: repeat(3, auto);
+        margin-top: 0;
+    }
+    #limit li {
+        min-width: 20px;
+        height: 18px;
+        font-size: 12px;
+    }
+    #odds {
+        gap: 2px;
+    }
+    #gauge {
+        height: 44px;
+        font-size: 12px;
+        line-height: 1.2;
+    }
+    #gauge .bar i {
+        height: calc(var(--ways) * 4.5px);
+    }
+    #legend {
+        gap: 2px 7px;
+    }
+    #dice .dice-buttons {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+    }
+    #dice .dice-buttons .icon {
+        display: none;
+    }
+    #dice .dice-buttons b {
+        grid-column: 1 / -1;
+        justify-self: center;
+    }
+    #dice .dice-buttons small {
+        font-size: 12px;
+    }
+    #dice .dice-buttons button {
+        min-height: 52px;
+    }
+    #dice .dice-buttons b {
+        font-size: 13px;
+    }
+    #cards .card {
+        min-height: 0;
+        padding: 5px 12px;
+        font-size: 13px;
+        line-height: 1.25;
+    }
+    .player-stats {
+        padding: 4px 10px;
+        gap: 4px 8px;
+    }
+    .player-stats .name small,
+    .player-stats .parts :is(.loops, .cars, .wins) {
+        display: none;
+    }
+    .player-stats .parts {
+        grid-column: auto;
+    }
+    .player-stats {
+        grid-template-columns: minmax(0, 1fr) auto auto;
+    }
+    .player-stats .score {
+        font-size: 13px;
+    }
+    /* Narrow parks: the name gets its own line */
+    #players-container:has(> :nth-child(3)) .name span {
+        grid-column: 1 / -1;
+    }
+    #players-container:has(> :nth-child(3)) .player-stats {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 0 8px;
+    }
+    #players-container:has(> :nth-child(3)) .parts li {
+        padding-block: 1px;
+    }
+}
+
+/* Low parks: small text in a corner, so it does not cover the train */
+@media (max-width: 700px), (max-height: 500px) {
+    #legend {
+        gap: 2px 7px;
+        font-size: 12px;
+    }
+    #legend span {
+        gap: 3px;
+    }
+    #legend span::before {
+        width: 9px;
+        height: 9px;
+    }
+    .shout,
+    .shout.bad {
+        justify-items: start;
+        inset-block-start: 5%;
+        gap: 4px;
+        padding-inline: 8px;
+    }
+    .shout.right,
+    .shout.bad.right {
+        justify-items: end;
+    }
+    .shout small {
+        padding: 1px 10px;
+        font-size: 13px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation: none !important;
+        transition: none !important;
     }
 }

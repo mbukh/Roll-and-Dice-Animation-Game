@@ -1,548 +1,760 @@
 "use strict";
 
-modalWelcomeScreen();
+const NAME_LENGTH = 12;
+const MAX_PARKS = 4;
+const GOAL_NAMES = { 200: "Quick", 300: "Normal", 500: "Grand" };
+const DIE_PIPS = {
+    1: [5],
+    2: [3, 7],
+    3: [3, 5, 7],
+    4: [1, 3, 7, 9],
+    5: [1, 3, 5, 7, 9],
+    6: [1, 3, 4, 6, 7, 9],
+};
 
-// ===================
-// ===================
-//   User Data input
-// ===================
+const $ = (selector, root = document) => root.querySelector(selector);
 
-function modalWelcomeScreen() {
-    // Better modal https://web.dev/is-it-modal/
-    const modal = document.querySelector("#modal");
-    const submit = document.querySelector("#modal #start");
-    const playersNumber = document.querySelector("#modal #players-number");
-    const playersAINumber = document.querySelector("#modal #players-ai-number");
-    const maxScore = document.querySelector("#modal #max-score");
-    maxScore.addEventListener("keydown", (e) => checkInput(e, 50));
-    maxScore.addEventListener("change", (e) => checkInput(e, 50));
-    playersNumber.addEventListener("keydown", checkPlayersCount);
-    playersNumber.addEventListener("change", checkPlayersCount);
-    playersAINumber.addEventListener("keydown", checkPlayersCount);
-    playersAINumber.addEventListener("change", checkPlayersCount);
-    submit.addEventListener("click", handleStart);
-    modal.style.display = "flex";
+function createElement(tag, className, text) {
+    const element = document.createElement(tag);
+    if (className) element.className = className;
+    if (text !== undefined) element.textContent = text;
+    return element;
+}
 
-    function handleStart() {
-        prepareGameData({
-            playersNumber: Number(playersNumber.value),
-            playersAINumber: Number(playersAINumber.value),
-            maxScore: Number(maxScore.value),
+function createIcon(name) {
+    const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    icon.setAttribute("class", "icon");
+    const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+    use.setAttribute("href", `#i-${name}`);
+    icon.append(use);
+    return icon;
+}
+
+function createPicture(markup) {
+    const image = createElement("img");
+    image.src = Art.uri(markup);
+    image.alt = "";
+    return image;
+}
+
+const percent = (n) => `${Math.round(n * 100)}%`;
+
+// ==============
+// ==============
+//  Start screen
+// ==============
+
+class SetupUI {
+    constructor(onStart, onContinue) {
+        this.screen = $("#modal");
+        this.rows = $("#park-rows");
+        this.target = $("#max-score");
+        this.addButton = $("#add-park");
+        this.goals = $("#goals");
+        this.looks = $("#looks");
+        this.continueButton = $("#continue");
+        this.goalTouched = false;
+        this.look = "funfair";
+        this.saved = null;
+
+        Object.assign(this.target, Rules.TARGET, { value: Rules.TARGET.default });
+        this.target.addEventListener("change", () => {
+            this.target.value = Rules.clampTarget(this.target.value);
+            this.showRecords();
         });
-    }
-    function checkPlayersCount(e) {
-        const playersCount =
-            Number(playersNumber.value) + Number(playersAINumber.value);
-        if (playersCount <= 0) {
-            e.target.value = 1;
+        for (const goal of Rules.GOALS) {
+            const label = createElement("label");
+            const input = Object.assign(createElement("input"), {
+                type: "radio",
+                name: "goal",
+                value: goal,
+            });
+            input.addEventListener("change", () => {
+                this.goalTouched = true;
+                this.showRecords();
+            });
+            label.append(input, createElement("span", "", `${GOAL_NAMES[goal]} ${goal}`));
+            this.goals.append(label);
         }
-    }
-    function checkInput(e, defaultValue) {
-        if (Number(e.target.value) <= 0) {
-            e.target.value = defaultValue;
-        }
-    }
-}
-
-// ==============
-// ==============
-//  Game UI Init
-// ==============
-
-function initGameUI({ maxScore, diceRollCount, countPlayers }) {
-    console.log("initGameUI");
-    const playersUI = [];
-    const diceUI = new DiceUI({
-        maxScore,
-        diceRollCount,
-    });
-    for (let id = 1; id <= countPlayers; id++) {
-        let playerHTMLElement = createPlayerHTMLElement({
-            uId: id,
-            countPlayers,
+        this.addButton.addEventListener("click", () => this.addRow("balanced"));
+        $("form", this.screen).addEventListener("submit", (e) => {
+            e.preventDefault();
+            onStart(this.read());
         });
-        playersUI.push(new PlayerUI({ uId: id, playerHTMLElement }));
+        this.continueButton.addEventListener("click", () => onContinue(this.saved));
+        // The first matches are short and against the weakest rival
+        this.isNew = !Store.loadRecords().wins;
+        this.addRow("human");
+        this.addRow(this.isNew ? "daredevil" : "balanced");
+        $("#step-limit").textContent = Rules.SPEED_LIMIT[0];
+        const paint = Scene.tint("blue");
+        $("#hero").append(
+            ...[2, 1, 0].map((n) => createPicture(Art.wagon(n, paint, n + 1, true))),
+            createPicture(Art.front(getRandomNumber(0, 3), paint, 4, true))
+        );
+        this.show();
     }
-    playersUI.forEach((player) => {
-        player.createPath();
-        player.setMotionPath();
-        player.progressAlongPath(0);
-    });
-    initEventListeners(playersUI, diceUI);
-    return { playersUI, diceUI };
+
+    show = () => {
+        this.screen.hidden = false;
+        this.saved = Store.loadMatch();
+        this.continueButton.hidden = !this.saved;
+        if (this.saved) {
+            const names = this.saved.parks.map((park) => `@${park.name}`).join(" vs ");
+            this.continueButton.replaceChildren(
+                "Continue",
+                createElement("small", "", `Round ${this.saved.round}, ${names}`)
+            );
+        }
+        this.showLooks();
+        this.showRecords();
+    };
+    hide = () => (this.screen.hidden = true);
+
+    showLooks = () => {
+        const { wins } = Store.loadRecords();
+        const legend = $("legend", this.looks);
+        const labels = Object.entries(Scene.SETS).map(([name, { label, needs }]) => {
+            const locked = wins < needs;
+            const input = Object.assign(createElement("input"), {
+                type: "radio",
+                name: "look",
+                value: name,
+                disabled: locked,
+                checked: name === this.look && !locked,
+            });
+            input.addEventListener("change", () => this.setLook(name));
+            // What a locked scenery looks like stays a surprise
+            const text = createElement("span", "", locked ? "???" : label);
+            if (locked)
+                text.append(createElement("small", "", `${needs - wins} more win${needs - wins > 1 ? "s" : ""}`));
+            const item = createElement("label");
+            item.append(input, text);
+            return item;
+        });
+        this.looks.replaceChildren(legend, ...labels);
+    };
+
+    setLook = (name) => {
+        this.look = name;
+        Store.write("settings", { ...Store.read("settings"), look: name });
+    };
+
+    showRecords = () => {
+        const records = Store.loadRecords();
+        $("#records").hidden = !records.train; // nothing to show before the first match
+        const goal = Number($("input:checked", this.goals)?.value);
+        const target = Rules.clampTarget(this.target.value);
+        $("#aim").textContent = this.allRows().length > 1
+            ? `The first park with ${goal} visitors wins.`
+            : `Get ${goal} visitors in as few turns as you can.`;
+        const fastest = (solo) => records.fastest[Store.raceKey(solo, goal, target)];
+        const count = (n, word) => (n ? `${n} ${word}` : "none yet");
+        const rows = [
+            ["Matches won", records.wins],
+            [`Fastest win, goal ${goal}, track ${target}`, count(fastest(false), "rounds")],
+            [`Solo, goal ${goal}, track ${target}`, count(fastest(true), "turns")],
+            ["Longest train", count(records.train, "cars")],
+            ["Most visitors", count(records.visitors, "")],
+            ["Perfect stops", records.perfects],
+        ];
+        $("#records dl").replaceChildren(
+            ...rows.flatMap(([name, value]) => [
+                createElement("dt", "", name),
+                createElement("dd", "", value),
+            ])
+        );
+    };
+
+    allRows = () => [...this.rows.children];
+
+    freeColors = () => {
+        const used = this.allRows().map((row) => row.dataset.color);
+        return Object.keys(Scene.FAMILIES).filter((c) => !used.includes(c));
+    };
+
+    addRow = (who) => {
+        const row = $("#park-row").content.cloneNode(true).firstElementChild;
+        const select = $(".who", row);
+        select.append(new Option("Human", "human"));
+        for (const [style, { label, stars }] of Object.entries(Rules.STYLES))
+            select.append(new Option(`AI ${label} ${"★".repeat(stars)}`, style));
+        select.value = who;
+        select.addEventListener("change", () => this.setWho(row));
+        const free = this.freeColors();
+        this.rows.append(row);
+        this.setColor(row, free[getRandomNumber(0, free.length - 1)]);
+        $(".swatch", row).addEventListener("click", () => {
+            const all = Object.keys(Scene.FAMILIES);
+            const now = all.indexOf(row.dataset.color);
+            const free = this.freeColors();
+            const next = [...all.slice(now), ...all.slice(0, now)].find((c) => free.includes(c));
+            this.setColor(row, next);
+        });
+        $(".remove", row).addEventListener("click", () => {
+            row.remove();
+            this.allRows().forEach((other) => this.setColor(other, other.dataset.color));
+            this.update();
+        });
+        this.setWho(row);
+        this.update();
+    };
+
+    setColor = (row, name) => {
+        row.dataset.color = name;
+        const swatch = $(".swatch", row);
+        swatch.style.background = Scene.color(Scene.FAMILIES[name].shades[1]);
+        swatch.replaceChildren(createPicture(Art.front(this.allRows().indexOf(row), Scene.tint(name), 1, false)));
+        swatch.setAttribute("aria-label", `Colour ${name}. Change`);
+        swatch.title = "Change colour";
+    };
+
+    // An AI style brings one of its characters, a human gets a funny name to change
+    setWho = (row) => {
+        const input = $(".park-name", row);
+        const who = $(".who", row).value;
+        const taken = this.allRows()
+            .filter((other) => other !== row)
+            .map((other) => $(".park-name", other).value);
+        const ai = who === "human" ? null : pickNameDescriptionAI(who, taken);
+        input.value = ai ? ai.name : pickFunnyUsername();
+        input.readOnly = !!ai;
+        row.dataset.about = ai ? ai.description : "";
+        $(".about", row).textContent = ai ? `${ai.name} ${ai.description}` : "";
+    };
+
+    update = () => {
+        const rows = this.allRows();
+        this.addButton.hidden = rows.length >= MAX_PARKS;
+        rows.forEach((row) => ($(".remove", row).hidden = rows.length === 1));
+        if (!this.goalTouched) {
+            const goal = rows.length > 2 || this.isNew ? 200 : 300;
+            $(`input[value="${goal}"]`, this.goals).checked = true;
+        }
+        this.showRecords();
+    };
+
+    read = () => {
+        const used = new Set();
+        const parks = this.allRows().map((row) => {
+            const who = $(".who", row).value;
+            const wanted = $(".park-name", row).value.trim() || pickFunnyUsername();
+            let name = wanted;
+            for (let n = 2; used.has(name); n++)
+                name = `${wanted.slice(0, NAME_LENGTH - 2)} ${n}`;
+            used.add(name);
+            return {
+                name,
+                about: row.dataset.about,
+                color: row.dataset.color,
+                ai: who === "human" ? null : who,
+            };
+        });
+        this.target.value = Rules.clampTarget(this.target.value);
+        return {
+            parks,
+            target: Number(this.target.value),
+            goal: Number($("input:checked", this.goals).value),
+            look: this.look,
+        };
+    };
 }
 
-// ==============
-// ==============
-//  Player Class
-// ==============
-
-function createPlayerHTMLElement({ uId, countPlayers }) {
-    const templateDiv = document.querySelector(`#player`);
-    const newPlayerDiv = templateDiv.cloneNode(true);
-    newPlayerDiv.setAttribute("id", `player${uId}`);
-    templateDiv.parentNode.appendChild(newPlayerDiv);
-    newPlayerDiv.style.width =
-        newPlayerDiv.parentElement.offsetWidth / countPlayers + "px";
-    // newPlayerDiv.style.height =
-    //     newPlayerDiv.parentElement.offsetHeight / countPlayers + "px";
-    newPlayerDiv.style.setProperty(
-        "--player-color",
-        `var(--color${getRandomNumber(1, 41)})`
-    );
-    newPlayerDiv.style.setProperty("display", "");
-    console.log(`Player HTML element created for player #${uId}`);
-    return newPlayerDiv;
-}
+// ==========
+// ==========
+//  One park
+// ==========
 
 class PlayerUI {
-    constructor({ uId, playerHTMLElement }) {
-        this.uId = uId;
-        this.playerDiv = playerHTMLElement;
-        this.svg = this.playerDiv.querySelector("svg");
-        this.svgPattern = this.svg.querySelector("path.pattern");
-        this.svgPath = this.svg.querySelector("path.line");
-        this.svgFinish = this.svg.querySelector("path.finish");
-        this.coasters = this.playerDiv.querySelectorAll(".coaster");
-        this.name = this.playerDiv.querySelector(".player-stats .name .s");
-        this.description = this.playerDiv.querySelector(
-            ".player-stats .description .s"
-        );
-        this.currentScore = this.playerDiv.querySelector(
-            ".player-stats .current-score .n"
-        );
-        this.score = this.playerDiv.querySelector(".player-stats .score .n");
-        this.wins = this.playerDiv.querySelector(".player-stats .wins .n");
-        this.W = Number.parseFloat(this.playerDiv.style.width);
-        this.H = this.svg.parentElement.offsetHeight;
-        this.minAngle = 70;
-        this.minDistance = Math.min(this.W, this.H) / 15;
-        this.maxDistance = Math.min(this.W, this.H) / 3;
-        this.maxTurns = 1;
-        this.maxRecursiveCount = 30;
-        this.pointsLeft = (this.maxTurns + 1) * 2; // compensate the first and the last stop
-        this.countFailedToGetPointTries = 0;
-        this.lastTwoPoints = [];
-        this.allPoints = [];
-        this.svg.style.width = this.W + "px";
-        this.svg.style.height = this.H + "px";
-        this.percent = 0;
+    constructor(park, index, { target, goal, look, parks }) {
+        this.target = target;
+        this.playerDiv = $("#player").content.cloneNode(true).firstElementChild;
+        const find = (selector) => $(selector, this.playerDiv);
+        this.score = find(".score .n");
+        this.currentScore = find(".current-score");
+        this.visitors = find(".visitors .n");
+        this.cars = find(".cars .n");
+        this.loops = find(".loops .n");
+        this.wins = find(".wins .n");
+        this.underdog = find(".underdog");
+        this.shoutDiv = find(".shout");
+        find(".name .s").textContent = `@${park.name}`;
+        const about = find(".name small");
+        const style = Rules.STYLES[park.ai];
+        about.textContent = park.ai
+            ? `AI ${style.label} ${"★".repeat(style.stars)}${park.about ? ` · ${park.about}` : ""}`
+            : "Human";
+        about.title = about.textContent;
+        $("#players-container").append(this.playerDiv);
+        // Neighbours get different front cars, other ones in every match
+        this.front = (parks[0].trackSeed + index) % 4;
+        this.scene = new Scene($("canvas", this.playerDiv), {
+            family: park.color,
+            seed: park.trackSeed,
+            front: this.front,
+            target,
+            goal,
+            look,
+        });
     }
-    makeActive = () => this.playerDiv.classList.remove("inactive");
-    makeInactive = () => this.playerDiv.classList.add("inactive");
-    createPath = () => createPath(this);
-    setMotionPath = () => setMotionPath(this);
-    progressAlongPath = (percent, immediate) =>
-        progressAlongPath(this, percent, immediate);
-    setPercent = (percent) => (this.percent = percent);
-    addCoaster = () => addCoaster(this);
-    setCurrentScore = (n) => (this.currentScore.textContent = n);
-    setScore = (n) => (this.score.textContent = n);
-    updateWins = (n) => (this.wins.textContent = n);
-    setName = (s) => (this.name.textContent = s);
-    setDescription = (s) => (this.description.textContent = s);
-    clearCurrentScore = () => {
-        this.currentScore.parentElement.classList.add("clear");
-        setTimeout(
-            () => this.currentScore.parentElement.classList.remove("clear"),
-            LONG_WAIT_MILLISECONDS
+
+    setActive = (on) => this.playerDiv.classList.toggle("active", on);
+    setScore = (n) => (this.score.textContent = `${n}/${this.target}`);
+    setUnsaved = (n) => {
+        this.currentScore.textContent = n ? `+${n}` : "";
+        this.currentScore.classList.remove("clear");
+    };
+    // The lost points blink before they go
+    loseUnsaved = () => this.currentScore.classList.add("clear");
+    setVisitors = (n) => {
+        const text = String(Math.round(n));
+        if (this.visitors.textContent !== text) this.visitors.textContent = text;
+        this.scene.setCrowd(n);
+        this.scene.draw();
+    };
+    setParts = ({ cars, loops, wins }) => {
+        const blink = (element, n) => {
+            if (element.textContent === String(n)) return;
+            const isNew = element.textContent !== "";
+            element.textContent = n;
+            const item = element.parentElement;
+            item.classList.remove("update");
+            if (!isNew) return;
+            void item.offsetWidth; // lets the animation start again
+            item.classList.add("update");
+        };
+        // Loops and wins show up with the first one
+        this.loops.parentElement.hidden = !loops;
+        this.wins.parentElement.hidden = !wins;
+        blink(this.cars, cars);
+        blink(this.loops, loops);
+        blink(this.wins, wins);
+    };
+    setTrain = (score) => {
+        this.scene.score = score;
+        this.scene.draw();
+    };
+    setSaved = (score) => {
+        this.scene.saved = score;
+        this.scene.draw();
+    };
+    setLimit = (limit) => {
+        this.scene.limit = limit;
+        this.scene.draw();
+    };
+
+    // Everything as the match says
+    sync = (park, unsaved = 0) => {
+        this.setScore(park.score);
+        this.setUnsaved(unsaved);
+        this.setParts(park);
+        this.underdog.hidden = !park.underdog;
+        const { scene } = this;
+        scene.crash = null;
+        scene.rescue = null;
+        scene.derail = 0;
+        scene.limit = 0;
+        scene.saved = park.score < this.target ? park.score : 0;
+        // After a crash the score lies behind the end of the track
+        scene.score = Math.min(park.score + unsaved, this.target + Rules.stationSpots(park));
+        scene.setPark({
+            loops: park.loops,
+            cars: park.cars,
+            spots: Rules.stationSpots(park),
+        });
+        this.setVisitors(park.visitors);
+    };
+
+    shout = (text, kind = "", detail = "") => {
+        $("b", this.shoutDiv).textContent = text;
+        $("small", this.shoutDiv).textContent = detail;
+        this.shoutDiv.className = `shout ${kind}`;
+        // Bad news stands on the side where the train is not
+        this.shoutDiv.classList.toggle("right", this.scene.score < this.target / 2);
+        this.shoutDiv.hidden = !text;
+    };
+
+    destroy = () => {
+        this.scene.destroy();
+        this.playerDiv.remove();
+    };
+}
+
+// ==============
+// ==============
+//  Match screen
+// ==============
+
+const OUTCOMES = {
+    safe: { legend: "Safe", text: (many) => (many ? "drive on" : "drives on") },
+    stop: { legend: "Station", text: (many) => (many ? "stop in the station" : "stops in the station") },
+    crash: { legend: "Too far", text: (many) => (many ? "miss the station" : "misses the station") },
+    wipeout: { legend: "Too fast", text: (many) => (many ? "derail" : "derails") },
+};
+
+const TIPS = {
+    roll: "Roll the dice and drive to the station. The red sign is the speed limit: a higher roll derails the train.",
+    hold: "Hold plants a flag and keeps your spots. Or roll again, but the train gets faster and the limit drops.",
+    underdog: "You are alone in last place. That is why you start, and your station is one spot longer.",
+    station: "The station is in reach. Stop in it to win the round. Drive past it and the train crashes.",
+    pick: "Cars bring more visitors with every win. Loops keep visitors in the park when you lose.",
+};
+
+// Also kept here, for browsers that do not let the page store anything
+const seenTips = Store.read("tips") ?? {};
+
+class GameUI {
+    constructor(match) {
+        this.match = match;
+        this.screen = $("#dice-game");
+        this.message = $("#message");
+        this.tip = $("#tip");
+        this.dice = document.querySelectorAll("#dice .diceNumber");
+        this.sum = $("#sum");
+        this.sign = $("#limit .sign");
+        this.gauge = $("#gauge");
+        this.legend = $("#legend");
+        this.rollButton = $("#roll");
+        this.holdButton = $("#hold");
+        this.cards = $("#cards");
+        this.panel = $("#dice");
+        this.answer = null;
+        // One switch for every listener of this match
+        this.listeners = new AbortController();
+        this.screen.hidden = false;
+        this.playersUI = match.parks.map((park, i) => new PlayerUI(park, i, match));
+        this.buildRace();
+        this.buildGauge();
+        $("#limit ol").replaceChildren(
+            ...Rules.SPEED_LIMIT.map((limit) => createElement("li", "", limit))
         );
-    };
-    loseGame = () => {
-        coasterFreeFall(this.coasters);
-        pathPlayerLoose(this.svgFinish);
-        setTimeout(() => {
-            this.resetGraphics();
-        }, LONG_WAIT_MILLISECONDS);
-    };
-    winGame = () => {
-        this.progressAlongPath(0);
-        this.wins.parentElement.classList.add("update");
-        setTimeout(() => {
-            this.wins.parentElement.classList.remove("update");
-            this.resetGraphics();
-        }, LONGER_WAIT_MILLISECONDS);
-    };
-    restartAnimations = () => {
-        restartAnimations(this.svg);
-        restartAnimations(this.svgFinish);
-        restartAnimations(this.svgPath);
-        restartAnimations(...this.coasters);
-    };
-    resizePlayerDiv = () => {
-        this.W = this.svg.parentElement.offsetWidth;
-        this.H = this.svg.parentElement.offsetHeight;
-        this.svg.style.width = this.W + "px";
-        this.svg.style.height = this.H + "px";
-        this.resetGraphics(true);
-    };
-    resetGraphics = (onResize = false) => resetGraphics(this, onResize);
-}
-
-// ==================
-// ==================
-// SVG path generator
-// https://stackoverflow.com/questions/68512066/creating-random-svg-curves-in-javascript-while-avoiding-sharp-turns
-// Even more fun here: https://jsbin.com/fuvomoz/1/edit?js,output
-// Beautiful animation https://codepen.io/damongolding/pen/mdBBVWw
-// ==================
-
-function createPath(player) {
-    const { svgPath, svgPattern, svgFinish, maxTurns, W, H } = player;
-    // prettier-ignore
-    let pathString = `M ${getPointStr(player)} ${getPointStr(player)} C ${getPointStr(player)} ${getPointStr(player)} ${getPointStr(player)} `;
-    for (let i = 0; i < maxTurns - 1; i++) {
-        pathString += `S ${getPointStr(player)} ${getPointStr(player)} `;
+        this.on(this.rollButton, "click", () => this.reply("roll"));
+        this.on(this.holdButton, "click", () => this.reply("hold"));
+        this.on(document, "keydown", this.onKey);
+        this.sync();
+        this.renderDice([0, 0]);
+        if (match.phase !== "pick") this.showTurn();
+        else this.panel.classList.add("picking"); // there is no turn to show yet
     }
-    svgPath.setAttribute("d", pathString);
-    svgFinish.setAttribute("d", `${pathString}`);
-    svgPattern.setAttribute(
-        "d",
-        `${pathString} L ${W} ${H / 2} L ${W} ${H} L 0 ${H} L 0 ${H / 2} z`
-    );
-}
-function getPointStr(player) {
-    let point = getPoint(player);
-    return `${point[0]} ${point[1]}`;
-}
-function getPoint(player) {
-    const {
-        W,
-        H,
-        lastTwoPoints,
-        allPoints,
-        maxRecursiveCount,
-        minAngle,
-        maxDistance,
-        minDistance,
-    } = player;
-    let x = getRandomNumber(W * 0.2, W * 0.8);
-    let y = getRandomNumber(H * 0.2, H * 0.8);
-    let point = [Math.floor(x), Math.floor(y)];
 
-    if (lastTwoPoints.length < 2) {
-        // first point
-        point = [0, H / 2];
-        lastTwoPoints.push(point);
-    } else if (player.pointsLeft < 1) {
-        // last point
-        point = [W, getRandomNumber(H / 4, (H * 3) / 4)];
-        lastTwoPoints.push(point);
-        allPoints.push(point);
-    } else {
-        if (
-            player.countFailedToGetPointTries < maxRecursiveCount &&
-            (getAngle(...lastTwoPoints, point) < minAngle ||
-                getDistance(lastTwoPoints[1], point) < minDistance ||
-                getDistance(lastTwoPoints[1], point) > maxDistance)
-        ) {
-            player.countFailedToGetPointTries += 1;
-            player.pointsLeft += 1;
-            point = getPoint(player);
-        } else {
-            player.countFailedToGetPointTries = 0;
-            lastTwoPoints.shift();
-            lastTwoPoints.push(point);
-            allPoints.push(point);
+    on = (element, type, handler) =>
+        element.addEventListener(type, handler, { signal: this.listeners.signal });
+
+    destroy = () => {
+        this.listeners.abort();
+        this.answer = null;
+        this.playersUI.forEach((player) => player.destroy());
+        this.showCards(false);
+        this.tumble(false); // the dice stay on the page for the next match
+        this.showTip("");
+        this.panel.classList.remove("over");
+        this.screen.hidden = true;
+    };
+
+    // ---------- input: counts only while the match waits for it ----------
+
+    ask = () => new Promise((resolve) => (this.answer = resolve));
+    reply = (value) => {
+        const { answer } = this;
+        if (!answer) return;
+        this.answer = null;
+        this.lockButtons();
+        this.showTip("");
+        answer(value);
+    };
+    lockButtons = () => {
+        this.rollButton.disabled = true;
+        this.holdButton.disabled = true;
+    };
+
+    // Space rolls, H holds, 1 and 2 pick a card, Esc opens the menu
+    onKey = (e) => {
+        if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || $("dialog[open]")) return;
+        if (e.key === "Escape") {
+            e.preventDefault(); // the same key press would close the menu again
+            $("#menu-button").click();
+            return;
         }
-    }
-    player.pointsLeft -= 1;
-    return point;
+        const cards = this.cards.children;
+        const button = this.cards.hidden
+            ? { " ": this.rollButton, h: this.holdButton }[e.key.toLowerCase()]
+            : { 1: cards[0], 2: cards[1] }[e.key];
+        // A focused button already reacts to Space by itself
+        if (!button || (e.key === " " && e.target.closest("button"))) return;
+        e.preventDefault();
+        button.click();
+    };
+
+    // ---------- top bar ----------
+
+    buildRace = () => {
+        const { parks } = this.match;
+        this.markers = parks.map((park, i) => {
+            const marker = createElement("i", "marker");
+            // Every marker has its own height, see also setVisitors
+            marker.style.setProperty("--lane", `${(i - (parks.length - 1) / 2) * 7}px`);
+            marker.style.background = Scene.color(Scene.FAMILIES[park.color].shades[1]);
+            marker.append(
+                createPicture(Art.front(this.playersUI[i].front, Scene.tint(park.color), park.trackSeed, false))
+            );
+            return marker;
+        });
+        this.shares = parks.map(() => 0);
+        const goal = createElement("span", "goal");
+        goal.append(createIcon("people"), String(this.match.goal));
+        $("#race").replaceChildren(...this.markers, goal);
+    };
+    setVisitors = (index, n) => {
+        this.playersUI[index].setVisitors(n);
+        const share = Math.min(1, n / this.match.goal);
+        this.markers[index].style.setProperty("--share", share);
+        this.shares[index] = share;
+        // Parks that are level stand next to each other
+        this.markers.forEach((marker, i) => {
+            const level = this.markers.filter((_, j) => Math.abs(this.shares[j] - this.shares[i]) < 0.04);
+            marker.style.setProperty("--side", `${(level.indexOf(marker) - (level.length - 1) / 2) * 16}px`);
+        });
+    };
+
+    sync = () => {
+        const { parks, round, turn, unsaved } = this.match;
+        $("#round").textContent = `Round ${round}`;
+        parks.forEach((park, i) => {
+            this.playersUI[i].sync(park, i === turn ? unsaved : 0);
+            this.setVisitors(i, park.visitors);
+        });
+    };
+
+    // ---------- dice panel ----------
+
+    say = (text) => (this.message.textContent = text);
+
+    showTip = (text) => {
+        this.tip.hidden = !text;
+        this.tip.replaceChildren(createIcon("tip"), text);
+    };
+    // Shows the first of these tips that is new. Every tip shows up once, when it matters.
+    teach = (...names) => {
+        const name = names.find((n) => !seenTips[n]);
+        if (!name) return;
+        seenTips[name] = true;
+        Store.write("tips", seenTips);
+        this.showTip(TIPS[name]);
+    };
+
+    renderDice = (numbers) => {
+        this.dice.forEach((die, i) => {
+            const pips = DIE_PIPS[numbers[i]] ?? [];
+            die.replaceChildren(
+                ...pips.map((place) => {
+                    const pip = createElement("i");
+                    pip.style.gridArea = `${Math.ceil(place / 3)} / ${((place - 1) % 3) + 1}`;
+                    return pip;
+                })
+            );
+            die.setAttribute("aria-label", numbers[i] || "");
+        });
+        this.sum.textContent = "";
+    };
+    showSum = (sum, over = false) => {
+        this.sum.textContent = `= ${sum}`;
+        this.panel.classList.toggle("over", over);
+        for (const [key, bar] of Object.entries(this.bars))
+            bar.classList.toggle("rolled", Number(key) === sum);
+    };
+    clearSum = () => {
+        this.sum.textContent = "";
+        this.panel.classList.remove("over");
+        for (const bar of Object.values(this.bars)) bar.classList.remove("rolled");
+    };
+    tumble = (on) => this.dice.forEach((die) => die.classList.toggle("tumble", on));
+
+    // One bar per dice sum, as high as the sum is likely
+    buildGauge = () => {
+        this.bars = {};
+        const bars = [];
+        for (let sum = 2; sum <= 12; sum++) {
+            const bar = createElement("div", "bar");
+            const fill = createElement("i");
+            fill.style.setProperty("--ways", Rules.waysToRoll(sum));
+            bar.append(fill, createElement("span", "", sum));
+            this.bars[sum] = bar;
+            bars.push(bar);
+        }
+        this.gauge.replaceChildren(...bars);
+    };
+
+    showLimit = () => {
+        const { rolls } = this.match;
+        const limit = Rules.SPEED_LIMIT[rolls];
+        const dropped = Number(this.sign.textContent) > limit;
+        this.sign.textContent = limit;
+        this.sign.classList.toggle("dropped", dropped);
+        [...$("#limit ol").children].forEach((step, i) => {
+            step.classList.toggle("now", i === rolls);
+            step.classList.toggle("done", i < rolls);
+        });
+        return limit;
+    };
+
+    // "2 to 5 drive on, 6 to 9 stop in the station, 10 to 12 derail"
+    describe = (sums, types = Object.keys(OUTCOMES)) =>
+        types
+            .map((type) => {
+                const { text } = OUTCOMES[type];
+                const list = Object.keys(sums).filter((sum) => sums[sum] === type);
+                if (!list.length) return "";
+                const many = list.length > 1;
+                return `${many ? `${list[0]} to ${list.at(-1)}` : list[0]} ${text(many)}`;
+            })
+            .filter(Boolean)
+            .join(", ");
+
+    // The panel for the current roll: limit, chances, buttons and hints
+    showTurn = (humanCanPlay = false) => {
+        const { match } = this;
+        const park = match.parks[match.turn];
+        const odds = Rules.odds(match);
+        const isRoll = match.phase === "roll";
+        this.clearSum();
+        this.panel.classList.remove("picking");
+        // The very first roll of a player needs no chances and no Hold
+        const isNew = !seenTips.hold && match.parks.some((p) => !p.ai);
+        this.panel.classList.toggle("fresh", isNew && isRoll && !odds.stop);
+        this.playersUI.forEach((player, i) =>
+            player.setLimit(i === match.turn ? this.showLimit() : 0)
+        );
+        const share = { ...odds, safe: 1 - odds.stop - odds.crash - odds.wipeout };
+        for (const [sum, type] of Object.entries(odds.sums)) this.bars[sum].dataset.type = type;
+        this.legend.replaceChildren(
+            ...Object.entries(OUTCOMES)
+                .filter(([type]) => share[type] > 0.001)
+                .map(([type, { legend }]) => {
+                    const item = createElement("span", "", legend);
+                    item.dataset.type = type;
+                    return item;
+                })
+        );
+        this.gauge.setAttribute("aria-label", this.describe(odds.sums));
+        const risk = odds.wipeout + odds.crash;
+        this.rollButton.replaceChildren(
+            createIcon("dice"),
+            createElement("b", "", "Roll"),
+            createElement("small", "", `${percent(risk)} risk`)
+        );
+        this.rollButton.style.setProperty("--risk", percent(Math.min(1, risk * 1.3)));
+        const after = park.score + match.unsaved;
+        this.holdButton.replaceChildren(
+            createIcon("flag"),
+            createElement("b", "", "Hold"),
+            createElement("small", "", !match.unsaved ? "roll first" : park.score ? `keep ${match.unsaved} → ${after}` : `keep ${after}`)
+        );
+        this.rollButton.disabled = !humanCanPlay;
+        this.holdButton.disabled = !humanCanPlay || !Rules.canHold(match);
+        const question = park.ai ? "is thinking" : isRoll ? "rolls" : "can roll again or hold";
+        const chance = odds.stop
+            ? `: ${this.describe(odds.sums, ["stop"])}, ${percent(odds.stop)} chance`
+            : "";
+        this.say(`@${park.name} ${question}${chance}`);
+        if (!humanCanPlay) return;
+        this.teach(...[
+            odds.stop && "station",
+            isRoll ? "roll" : "hold",
+            isRoll && park.underdog && "underdog",
+        ].filter(Boolean));
+    };
+
+    // ---------- pick a part ----------
+
+    showCards = (on) => {
+        this.cards.hidden = !on;
+        this.panel.classList.toggle("picking", on);
+    };
+
+    askPart = () => {
+        const { match } = this;
+        const index = match.picks[0];
+        const park = match.parks[index];
+        const card = (part, title, key) => {
+            const p = Rules.preview(match, part);
+            const button = createElement("button", `card ${part}`);
+            button.type = "button";
+            button.disabled = p.full;
+            button.append(
+                part === "car"
+                    ? createPicture(Art.wagon(park.trackSeed + park.cars, Scene.tint(park.color), park.trackSeed + park.cars, true))
+                    : createIcon("loop"),
+                createElement("strong", "", p.full ? `${title}: Full` : `+1 ${title}`),
+                createElement("kbd", "", key)
+            );
+            const lines = [];
+            if (!p.full) {
+                lines.push(`${p.winsNow} → ${p.winsNext} visitors per win`);
+                if (part === "loop") {
+                    if (p.stationNext > p.stationNow)
+                        lines.push(`Station ${match.target}-${p.stationNext}, one spot longer`);
+                    if (p.leaveNow > p.leaveNext)
+                        lines.push(`${percent(p.leaveNow)} → ${percent(p.leaveNext)} leave after a loss`);
+                } else lines.push("A crash destroys one car");
+                if (p.reachesGoal) lines.push("Reaches the goal!");
+            }
+            lines.forEach((line) => button.append(createElement("span", "", line)));
+            button.addEventListener("click", () => this.reply(part));
+            return button;
+        };
+        this.say(`@${park.name}, pick a part for your park`);
+        this.teach("pick");
+        this.cards.replaceChildren(card("car", "Car", 1), card("loop", "Loop", 2));
+        this.showCards(true);
+        return this.ask().finally(() => this.showCards(false));
+    };
 }
-function getDistance(pointA, pointB) {
-    return Math.sqrt(
-        (pointA[0] - pointB[0]) ** 2 + (pointA[1] - pointB[1]) ** 2
+
+// ===========
+// ===========
+//  Match end
+// ===========
+
+function showMatchEnd(match, { news, look }) {
+    const { parks, winner, round, goal } = match;
+    const solo = parks.length === 1;
+    const humans = parks.filter((park) => !park.ai);
+    const lost = parks[winner].ai && humans.length > 0;
+    $("#winner").textContent = solo
+        ? `Your park is full after ${parks[0].turns} turns!`
+        : lost
+          ? `@${parks[winner].name} was faster`
+          : `@${parks[winner].name} wins!`;
+    const best = Math.max(...humans.map((park) => park.visitors));
+    const rounds = `${round} round${round > 1 ? "s" : ""}`;
+    $("#match-facts").textContent = !lost
+        ? `${rounds}, first to ${goal} visitors`
+        : humans.some((park) => Rules.isClose(park, goal))
+          ? `So close: with ${best} visitors, one more win was enough. Rematch?`
+          : `You had ${best} of ${goal} visitors after ${rounds}. Rematch?`;
+    // A new scenery is there to be played in
+    $("#again").textContent = look ? `Play in the new ${Scene.SETS[look].label} park` : "Play again";
+    $("#again").dataset.look = look ?? "";
+    const { wins } = Store.loadRecords();
+    const next = Object.values(Scene.SETS).find(({ needs }) => needs > wins);
+    const missing = next && next.needs - wins;
+    $("#next-look").textContent = !solo && humans.length && next && !look
+        ? `Win ${missing} more match${missing > 1 ? "es" : ""} to discover a new scenery`
+        : "";
+    $("#news").replaceChildren(...news.map((text) => createElement("li", "", text)));
+    const row = (cell, values) => {
+        const tr = createElement("tr");
+        tr.append(...values.map((value) => createElement(cell, "", value)));
+        return tr;
+    };
+    $("#match-end thead").replaceChildren(
+        row("th", ["", "Park", "Visitors", "Wins", "Perfect", "Derailed", "Crashes"])
     );
-}
-function getAngle(pointA, pointB, pointC) {
-    // angle to pointB
-    let a = getDistance(pointA, pointB);
-    let b = getDistance(pointB, pointC);
-    let c = getDistance(pointC, pointA);
-    return Math.acos((a * a + b * b - c * c) / (2 * a * b)) * (180 / Math.PI);
-}
-
-// ========================
-// ========================
-//     COASTER ACTIONS
-// ========================
-
-function setMotionPath(player) {
-    player.coasters.forEach((el) =>
-        el.style.setProperty(
-            "--offset-path",
-            "'" + player.svgPath.getAttribute("d") + "'"
+    const order = [...parks].sort((a, b) => b.visitors - a.visitors);
+    $("#match-end tbody").replaceChildren(
+        ...order.map((p, i) =>
+            row("td", [i + 1, p.name, p.visitors, p.wins, p.perfects, p.wipeouts, p.crashes])
         )
     );
-}
-
-function progressAlongPath(player, percent, immediate = false) {
-    let nextProgress = percent;
-    if (nextProgress === 0) {
-        nextProgress = (player.coasters.length * 5) / player.maxTurns;
-    }
-    if (nextProgress >= 100) nextProgress = 99;
-    player.coasters.forEach((c) => {
-        c.style.setProperty(
-            "--old-progress",
-            immediate ? percent + "%" : c.style.getPropertyValue("--progress")
-        );
-        if (immediate) return;
-        c.style.setProperty("--progress", nextProgress + "%");
-        // restart animation. add a minimum pause to let DOM reset itself
-        // setTimeout(() => element.classList.add("coaster"), 0);
-        // another way to do it is to get a property from DOM such as:
-        // https://stackoverflow.com/questions/60686489/what-purpose-does-void-element-offsetwidth-serve
-        c.style.animation = "none";
-        void c.offsetWidth;
-        c.style.animation = ""; // removes inline, inherits css
-    });
-}
-
-function coasterFreeFall(coasters) {
-    coasters.forEach((el) => {
-        const [elLeft, elTop] = getAbsolutePosition(el);
-        el.style.position = "fixed";
-        [el.style.left, el.style.top] = [elLeft + "px", elTop + "px"];
-        el.classList.add("free-fall");
-    });
-}
-
-function getAbsolutePosition(el) {
-    const rect = el.getBoundingClientRect();
-    return [rect.left + window.scrollX, rect.top + window.scrollY];
-}
-
-// ==========================
-// ==========================
-//  PATH AND COASTER CONTROL
-// ==========================
-
-function addCoaster(player) {
-    const newCoaster =
-        player.coasters[player.coasters.length - 1].cloneNode(true);
-    newCoaster.classList.remove(`delayed${player.coasters.length - 1}`);
-    newCoaster.classList.add(`delayed${player.coasters.length}`);
-    player.coasters[0].parentElement.appendChild(newCoaster);
-    player.coasters = player.playerDiv.querySelectorAll(".coaster");
-}
-
-function pathPlayerLoose(svgFinish) {
-    svgFinish.style.animation = "";
-    svgFinish.style.animationPlayState = "running";
-}
-
-function pathPlayerReset(svgFinish) {
-    svgFinish.style.animationPlayState = "paused";
-    svgFinish.style.animation = "none";
-}
-
-function resetGraphics(player, onResize = false) {
-    player.lastTwoPoints = [];
-    player.allPoints = [];
-    player.pointsLeft = (player.maxTurns + 1) * 2;
-    player.countFailedToGetPointTries = 0;
-    player.coasters.forEach((c) => {
-        c.classList.remove("free-fall");
-        c.style.position = "absolute";
-        c.style.top = "0";
-        c.style.left = "0";
-    });
-    if (!onResize) player.progressAlongPath(0, "immediate");
-    player.createPath();
-    player.setMotionPath();
-    pathPlayerReset(player.svgFinish);
-    if (onResize) player.progressAlongPath(player.percent);
-    else player.progressAlongPath(0);
-}
-function restartAnimations(...elements) {
-    elements.forEach((el) =>
-        el.getAnimations().forEach((anim) => (anim.currentTime = 0))
-    );
-}
-
-// =========
-// =========
-//   Dice
-// https://codepen.io/Pyremell/pen/eZGGXX/
-// =========
-
-class DiceUI {
-    constructor({ maxScore }) {
-        this.maxScore = maxScore;
-        this.dice = document.querySelector("#dice");
-        this.playerTurn = document.querySelector("#dice .player-turn .s");
-        this.diceMaxScore = document.querySelector("#dice .max-score .n");
-        this.diceNumbers = document.querySelectorAll("#dice .diceNumber");
-        this.restartButton = document.querySelector("#dice #restart");
-        this.restartConfirmButton = document.querySelector("#dice #confirm");
-        this.restartConfirmSpan = document.querySelector("#dice #confirm span");
-        this.rollButton = document.querySelector("#dice #roll");
-        this.rollCountLeft = document.querySelector("#dice #roll .n");
-        this.holdButton = document.querySelector("#dice #hold");
-        this.setDiceMaxScore(this.maxScore);
-    }
-    setDiceMaxScore = (s) => (this.diceMaxScore.textContent = s);
-    renderDice = (diceNumbers) => {
-        this.diceNumbers.forEach((el, i) => (el.textContent = diceNumbers[i]));
-    };
-    updatePlayerTurn = (s) => (this.playerTurn.textContent = s);
-    updateRollCountLeft = (n) => (this.rollCountLeft.textContent = n);
-    hide = () => this.dice.classList.add("hide");
-    show = () => this.dice.classList.remove("hide");
-    actionsDisable = () => {
-        this.rollButton.classList.add("wait");
-        this.holdButton.classList.add("wait");
-    };
-    holdEnable = () => this.holdButton.classList.remove("wait");
-    rollEnable = () => this.rollButton.classList.remove("wait");
-    clear = () => {
-        this.diceNumbers.forEach((number) => (number.textContent = ""));
-    };
-}
-
-// =================
-// =================
-//  Event Listeners
-// =================
-
-function initEventListeners(playersUI, diceUI) {
-    // roll
-    diceUI.rollButton.addEventListener("click", () =>
-        gameController.nextStep("roll")
-    );
-    // hold
-    diceUI.holdButton.addEventListener("click", () =>
-        gameController.nextStep("hold")
-    );
-    // restart confirm
-    diceUI.restartButton.addEventListener("click", () =>
-        diceUI.restartConfirmButton.classList.toggle("activated")
-    );
-    diceUI.restartButton.addEventListener("mouseout", () =>
-        diceUI.restartConfirmButton.classList.remove("activated")
-    );
-    diceUI.restartConfirmSpan.addEventListener("mouseover", () =>
-        diceUI.restartConfirmButton.classList.add("activated")
-    );
-    diceUI.restartConfirmSpan.addEventListener("mouseout", () =>
-        diceUI.restartConfirmButton.classList.remove("activated")
-    );
-    diceUI.restartConfirmSpan.addEventListener("click", () => {
-        diceUI.restartConfirmButton.classList.remove("activated");
-        gameController.nextStep("fullReset");
-    });
-    // resize windows on action end
-    // https://stackoverflow.com/questions/5489946/how-to-wait-for-the-end-of-resize-event-and-only-then-perform-an-action
-    // http://jsfiddle.net/mblase75/fq882/197/
-    let doit;
-    window.addEventListener("resize", () => {
-        clearTimeout(doit);
-        doit = setTimeout(
-            () => playersUI.forEach((player) => player.resizePlayerDiv()),
-            300
-        );
-    });
-    makeElementDraggable(diceUI.dice);
-}
-
-// ===============
-// ===============
-//     UI UTILS
-// ===============
-
-function removeEventListenersForElement(element) {
-    element.replaceWith(element.cloneNode(true));
-}
-
-function makeElementDraggable(element) {
-    // Make the DIV element draggable both mouse & touch :
-    // https://www.w3schools.com/howto/howto_js_draggable.asp
-    // https://stackoverflow.com/questions/56703458/how-to-make-a-draggable-elements-for-touch-and-mousedrag-events
-    let [pos1, pos2, pos3, pos4] = [0, 0, 0, 0];
-    let x, y;
-    element.onmousedown = dragMouseDown;
-    element.ontouchstart = dragMouseDown; //added touch event
-    function dragMouseDown(e) {
-        e = e || window.event;
-        // e.preventDefault();
-        //Get touch or click position
-        //https://stackoverflow.com/a/41993300/5078983
-        if (
-            e.type == "touchstart" ||
-            e.type == "touchmove" ||
-            e.type == "touchend" ||
-            e.type == "touchcancel"
-        ) {
-            let evt =
-                typeof e.originalEvent === "undefined" ? e : e.originalEvent;
-            let touch = evt.touches[0] || evt.changedTouches[0];
-            x = touch.pageX;
-            y = touch.pageY;
-        } else if (
-            e.type == "mousedown" ||
-            e.type == "mouseup" ||
-            e.type == "mousemove" ||
-            e.type == "mouseover" ||
-            e.type == "mouseout" ||
-            e.type == "mouseenter" ||
-            e.type == "mouseleave"
-        ) {
-            x = e.clientX;
-            y = e.clientY;
-        }
-        // get the mouse cursor position at startup:
-        pos3 = x;
-        pos4 = y;
-        document.onmouseup = closeDragElement;
-        document.ontouchend = closeDragElement;
-        // call a function whenever the cursor moves:
-        document.onmousemove = elementDrag;
-        document.ontouchmove = elementDrag;
-    }
-    function elementDrag(e) {
-        e = e || window.event;
-        // e.preventDefault();
-        //Get touch or click position
-        //https://stackoverflow.com/a/41993300/5078983
-        if (
-            e.type == "touchstart" ||
-            e.type == "touchmove" ||
-            e.type == "touchend" ||
-            e.type == "touchcancel"
-        ) {
-            let evt =
-                typeof e.originalEvent === "undefined" ? e : e.originalEvent;
-            let touch = evt.touches[0] || evt.changedTouches[0];
-            x = touch.pageX;
-            y = touch.pageY;
-        } else if (
-            e.type == "mousedown" ||
-            e.type == "mouseup" ||
-            e.type == "mousemove" ||
-            e.type == "mouseover" ||
-            e.type == "mouseout" ||
-            e.type == "mouseenter" ||
-            e.type == "mouseleave"
-        ) {
-            x = e.clientX;
-            y = e.clientY;
-        }
-        // calculate the new cursor position:
-        pos1 = pos3 - x;
-        pos2 = pos4 - y;
-        pos3 = x;
-        pos4 = y;
-        // set the element's new position:
-        element.style.top = element.offsetTop - pos2 + "px";
-        element.style.left = element.offsetLeft - pos1 + "px";
-    }
-    function closeDragElement() {
-        // stop moving when mouse button is released:
-        document.onmouseup = null;
-        document.ontouchcancel = null; //added touch event
-        document.ontouchend = null; //added touch event
-        document.onmousemove = null;
-        document.ontouchmove = null; //added touch event
-    }
+    $("#match-end").showModal();
 }
