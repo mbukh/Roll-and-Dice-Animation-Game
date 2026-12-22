@@ -173,6 +173,7 @@
             this.target = target;
             this.goal = goal;
             this.park = { loops: 0, cars: 2, spots: 3 };
+            this.view = null; // { cars, zoom }: glides to a wider view as the park grows
             this.score = 0; // where the train is, may be a fraction while it drives
             this.saved = 0; // where the flag is
             this.reach = null; // { from, sums, limit, rolled }: where the next roll can take the train
@@ -194,7 +195,7 @@
             // The browser may drop all drawings, for example after a reset of the graphics card
             canvas.addEventListener("contextrestored", () => {
                 this.front = this.sky = this.far = this.near = this.crowdCanvas = undefined;
-                this.frontKey = this.backKey = this.crowdKey = this.size = "";
+                this.frontKey = this.backKey = this.nearKey = this.crowdKey = this.size = "";
                 this.rebuild();
             });
             const paint = tint(family);
@@ -230,7 +231,24 @@
             if (park.loops === loops && park.cars === cars && park.spots === spots)
                 return;
             this.park = { loops, cars, spots };
+            this.lookAtPark();
             this.rebuild();
+        }
+
+        // Every new car and every new time of the day moves the camera back a little
+        lookAtPark() {
+            const { cars } = this.park;
+            const goal = { cars, zoom: 1 - 0.03 * (cars - Rules.MIN_CARS) - 0.03 * this.stageNow() };
+            const old = this.view;
+            if (this.goalView?.cars === goal.cars && this.goalView.zoom === goal.zoom) return;
+            this.goalView = goal;
+            if (!old || calm.matches || !this.tween) return void (this.view = goal);
+            this.tween(900, (share) => {
+                if (this.goalView !== goal) return; // a newer one took over
+                const soft = share * share * (3 - 2 * share);
+                this.view = share < 1 ? { cars: mix(old.cars, goal.cars, soft), zoom: mix(old.zoom, goal.zoom, soft) } : goal;
+                this.rebuild();
+            });
         }
 
         // Day, sunset and night follow the way to the goal
@@ -243,7 +261,9 @@
                 this.crowdKey = "";
             }
             const stage = this.stageNow();
-            if (stage !== this.stage) this.rebuild();
+            if (stage === this.stage) return;
+            this.lookAtPark();
+            this.rebuild();
         }
         stageNow() {
             return clamp(Math.floor((3 * this.crowd) / this.goal), 0, 2);
@@ -268,17 +288,22 @@
             Object.assign(this, { width, height, dpr, stage: this.stageNow() });
             this.dark = this.stage === 2 || !!this.look.dark;
             // Only what really changed is drawn again
+            if (!this.view) this.lookAtPark();
             const { loops, cars, spots } = this.park;
+            const { view } = this;
             const size = `${width} ${height} ${dpr}`;
-            const frontKey = `${size} ${loops} ${cars} ${spots} ${this.grow}`;
+            const frontKey = `${size} ${loops} ${cars} ${spots} ${this.grow} ${view.cars} ${view.zoom}`;
             const backKey = `${size} ${this.stage}`;
+            // Small steps are enough for the tents and the crowd, so they are not drawn again in every frame
+            this.zoom = Math.round(view.zoom * 100) / 100;
+            const nearKey = `${backKey} ${this.zoom}`;
             const isResized = this.layerSize !== size;
             this.layerSize = size;
             if (this.frontKey !== frontKey) {
                 this.frontKey = frontKey;
-                this.track = Track.build({ seed: this.seed, ...this.park, width, height, grow: this.grow });
+                this.track = Track.build({ seed: this.seed, ...this.park, ...view, width, height, grow: this.grow });
                 this.floor = this.track.ground + height * 0.1;
-                if (this.grow === 1 || isResized) this.cutCars();
+                if ((this.grow === 1 && view === this.goalView) || isResized) this.cutCars();
                 const ctx = this.wipe("front");
                 this.drawHill(ctx);
                 this.drawTrack(ctx);
@@ -288,12 +313,15 @@
                 this.backKey = backKey;
                 this.drawSky(this.wipe("sky", PAD));
                 this.drawFar(this.wipe("far", PAD, height * 0.4, height * 0.9));
+            }
+            if (this.nearKey !== nearKey) {
+                this.nearKey = nearKey;
                 this.drawDecor(this.wipe("near", PAD, height * 0.6, height * 0.9), this.near);
             }
             this.draw();
         }
 
-        // Cuts the cars of this park. While a loop grows, the old ones are only scaled.
+        // Cuts the cars of this park. While a loop grows or the view changes, the old ones are only scaled.
         cutCars() {
             if (!this.track || !this.loaded) return;
             const { carHeight } = this.track;
@@ -357,11 +385,11 @@
         }
 
         // Evening and night lie over everything that is far away
-        veil(ctx) {
+        veil(ctx, strength = 1) {
             if (!this.dark && !this.stage) return;
             ctx.save();
             ctx.globalCompositeOperation = "source-atop";
-            ctx.globalAlpha = this.dark ? 0.68 : 0.3;
+            ctx.globalAlpha = (this.dark ? 0.68 : 0.3) * strength;
             ctx.fillStyle = color(this.dark ? 12 : 5);
             ctx.fillRect(-PAD, 0, this.width + 2 * PAD, this.height);
             ctx.restore();
@@ -426,7 +454,7 @@
             for (let i = 0; i < count; i++) {
                 const draw = look.decor[(i + seed) % look.decor.length];
                 const x = (width * (i + 0.2 + 0.6 * noise(seed + i))) / count;
-                draw(ctx, x, y, height * (0.1 + 0.05 * noise(seed + i + 50)), this.family.car[0]);
+                draw(ctx, x, y, this.zoom * height * (0.1 + 0.05 * noise(seed + i + 50)), this.family.car[0]);
             }
             const [paper, p] = surface(w, h);
             p.drawImage(canvas, 0, 0);
@@ -439,6 +467,13 @@
                 target.drawImage(paper, place[0] + Math.cos(a), place[1] + Math.sin(a), place[2], place[3]);
             }
             target.drawImage(canvas, ...place);
+            // The air in between blends it a little into the hill behind, so the coaster stands out
+            const { shades } = this.family;
+            target.globalCompositeOperation = "source-atop";
+            target.globalAlpha = 0.22;
+            target.fillStyle = color(shades[shades.length - 1]);
+            target.fillRect(-PAD, 0, width + 2 * PAD, height);
+            this.veil(target, 0.45);
         }
 
         drawHill(ctx) {
@@ -645,7 +680,7 @@
 
         drawWheel() {
             const { ctx, width, height, frame, track } = this;
-            const r = height * 0.15;
+            const r = height * 0.15 * mix(1, this.view.zoom, 0.55); // further away, so it shrinks less
             const x = Math.max(r + 4, width * 0.09);
             const y = track.ground - r * 0.95;
             const turn = calm.matches ? 0 : frame * 0.05;
@@ -1066,10 +1101,10 @@
 
         // Visitors walk in from the nearest side and leave the same way, in slow steps like the scenery
         drawCrowd() {
-            const { ctx, width, height, dpr, frame, party, dark } = this;
+            const { ctx, width, height, dpr, frame, party, dark, zoom } = this;
             const still = calm.matches;
             if (still) this.movePeople();
-            const key = `${width} ${height} ${dpr} ${dark} ${frame} ${party > 0} ${still && this.crowd}`;
+            const key = `${width} ${height} ${dpr} ${zoom} ${dark} ${frame} ${party > 0} ${still && this.crowd}`;
             if (this.crowdKey !== key) {
                 this.crowdKey = key;
                 const top = this.floor + height * 0.035;
@@ -1082,7 +1117,7 @@
                 const c = canvas.getContext("2d");
                 c.scale(dpr, dpr);
                 c.translate(PAD, -this.crowdTop);
-                const r = clamp(height * 0.03, 3, 11);
+                const r = clamp(height * 0.03 * zoom, 3, 11);
                 for (const { x, y, n, here } of this.people) {
                     if (!here) continue;
                     const lively = party || here < 1;

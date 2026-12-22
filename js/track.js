@@ -4,6 +4,7 @@
 // Distance 0 is where the front car waits at score 0. Smaller distances are the lead-in.
 (() => {
     const LEAD_IN = 0.16; // shares of the park's width
+    const LONG_LEAD_IN = 0.3; // the most a long train gets
     const SPOT = 0.03; // one station spot
     const BROKEN = 0.05; // track left after the station
     const STEPS = 60; // samples per part
@@ -50,15 +51,23 @@
 
     const smooth = (u) => u * u * (3 - 2 * u);
 
-    // `grow` (0 to 1) is how much of the newest loop is standing, for the building animation
-    function build({ seed, loops, cars, spots, width, height, grow = 1 }) {
+    // `grow` (0 to 1) is how much of the newest loop is standing, for the building animation.
+    // `zoom` below 1 shows the park from further away. While it changes, `cars` may be a fraction.
+    function build(options) {
+        const { width, cars } = options;
+        const track = lay(options, width * LEAD_IN);
+        // A longer train waits further in: both of 2 cars can be seen at the start, 5 of 8
+        const lead = Math.min(width * LONG_LEAD_IN, (1 + cars / 2) * track.carGap);
+        return lead > width * LEAD_IN ? lay(options, lead) : track;
+    }
+
+    function lay({ seed, loops, cars, spots, width, height, grow = 1, zoom = 1 }, lead) {
         const ground = height * 0.8;
-        const lead = width * LEAD_IN;
-        const spot = width * SPOT;
+        const spot = (width * SPOT * (1 + zoom)) / 2; // stays easy to count
         const stationX = width * (1 - BROKEN) - (spots + 1) * spot;
         const parts = listParts(seed, loops);
         const slice = (stationX - lead) / parts.length;
-        const room = height * 0.56;
+        const room = height * 0.56 * zoom;
         const points = [];
         const add = (x, y) => points.push({ x, y });
 
@@ -97,11 +106,11 @@
         add(stationX, ground);
         add(width * (1 - BROKEN), ground);
         add(width - width * BROKEN * 0.35, ground - 1);
-        return measure({ points, lead, spot, stationX, spots, cars, ground, slice, parts, height });
+        return measure({ points, lead, spot, stationX, spots, cars, ground, slice, parts, height, zoom });
     }
 
     // Adds distances and riding times to the points
-    function measure({ points, lead, spot, stationX, spots, cars, ground, slice, parts, height }) {
+    function measure({ points, lead, spot, stationX, spots, cars, ground, slice, parts, height, zoom }) {
         const list = [];
         let distance = -lead;
         let time = 0;
@@ -123,10 +132,10 @@
         const end = list[list.length - 1].distance;
         // The train never takes more than a third of the track
         const carWidth = Math.min(
-            MAX_CAR,
+            MAX_CAR * zoom,
             length / 3 / (cars * CAR_GAP),
             slice * 0.4,
-            height * 0.17
+            height * 0.17 * zoom
         );
 
         function find(value, key) {

@@ -13,6 +13,9 @@ const SIZES = [
     [1600, 700],
 ];
 
+// Close, on the way, and the furthest the camera goes
+const ZOOMS = [1, 0.9, 0.76];
+
 function* builds() {
     for (const [width, height] of SIZES)
         for (let cars = Rules.MIN_CARS; cars <= Rules.MAX.car; cars++)
@@ -25,6 +28,7 @@ function* builds() {
                         spots: Rules.stationSpots({ loops, underdog: seed % 2 }),
                         width,
                         height,
+                        zoom: ZOOMS[seed % ZOOMS.length],
                     };
 }
 
@@ -38,6 +42,16 @@ test("every build fits its park", () => {
         }
         const top = Math.min(...track.points.map((p) => p.y));
         assert.ok(top - track.carHeight > 0, `train leaves the top ${name}`);
+    }
+});
+
+test("a longer train shows more cars at the start", () => {
+    for (const options of builds()) {
+        const track = Track.build(options);
+        const shown = -track.points[0].distance / track.carGap;
+        const wanted = Math.min(options.cars, 1 + options.cars / 2);
+        const isWide = -track.points[0].distance > options.width * 0.29;
+        assert.ok(shown >= wanted - 0.01 || isWide, `${shown} cars ${JSON.stringify(options)}`);
     }
 });
 
