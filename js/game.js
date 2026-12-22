@@ -622,7 +622,7 @@ function pickNameDescriptionAI(style, taken = []) {
         ["HAL 9000", "from 2001: A Space Odyssey"],
         ["NS-4", "from I, Robot"],
         ["NS-5", "from I, Robot"],
-        ["Mother", "from Raised by Wolves amd I Am Mother"],
+        ["Mother", "from Raised by Wolves and I Am Mother"],
     ];
     const styles = Object.keys(Rules.STYLES);
     const fitting = names.filter(

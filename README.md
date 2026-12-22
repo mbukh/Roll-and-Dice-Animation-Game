@@ -93,4 +93,4 @@ animateThrowDice() {
 
 ## Problems
 
-fill pattern doesnt work
+fill pattern doesn't work
